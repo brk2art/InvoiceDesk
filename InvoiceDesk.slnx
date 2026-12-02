@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/labs/">
+    <Project Path="labs/Step0.Tokens/Step0.Tokens.csproj" />
+  </Folder>
+</Solution>
