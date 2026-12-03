@@ -1,5 +1,14 @@
 <Solution>
   <Folder Name="/labs/">
     <Project Path="labs/Step0.Tokens/Step0.Tokens.csproj" />
+    <Project Path="labs/Step1.ChatClient/Step1.ChatClient.csproj" />
+    <Project Path="labs/Step1.Pipeline/Step1.Pipeline.csproj" />
+    <Project Path="labs/Step1.RawHttp/Step1.RawHttp.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/InvoiceDesk.Core/InvoiceDesk.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/InvoiceDesk.Core.Tests/InvoiceDesk.Core.Tests.csproj" />
   </Folder>
 </Solution>
