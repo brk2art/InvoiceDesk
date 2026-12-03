@@ -1,14 +1,61 @@
-﻿using System.Numerics.Tensors;
+﻿using Microsoft.Extensions.AI;
+using OllamaSharp;
+using Microsoft.ML.Tokenizers;
 
-// Theree checks where we already know the answer
-Console.WriteLine(Cosine([1,0], [1,0])); // same direction -> expect 1
-Console.WriteLine(Cosine([1, 0], [0, 1])); // right angle -> expect 0
-Console.WriteLine(Cosine([1, 1], [-1, -1])); //opposite -> expect -1
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-//Compare with the library version
-float[] a = [1, 2, 3];
-float[] b = [2, 3, 4];
-Console.WriteLine($"mine: {Cosine(a,b)}, library: {TensorPrimitives.CosineSimilarity(a, b)}");
+//The contract (IEmbeddingGenerator) and the provider behind it (Ollama on your machine)
+IEmbeddingGenerator<string, Embedding<float>> embedder =
+	new OllamaApiClient(new Uri("http://localhost:11434"), "nomic-embed-text");
+
+string[] sentences =
+[
+    "Payment due in 30 days",
+    "Pay within thirty days",
+    "Invoice total is 1,240 euros",
+    "The amount to pay is 1240 EUR",
+    "VAT rate is 20 percent",
+    "Tax of twenty percent applies",
+    "The truck left Ankara at 6am",
+    "The driver is stuck in traffic",
+    "Ödeme 30 gün içinde yapılmalı",
+];
+
+// One call for all eight sentences
+GeneratedEmbeddings<Embedding<float>> embeddings = await embedder.GenerateAsync(sentences);
+Console.WriteLine($"Each sentence became {embeddings[0].Vector.Length} numbers.\n");
+
+//Every sentence against every other one, measured with YOUR Cosine
+for (int i = 0; i < sentences.Length; i++)
+{
+    Console.Write($"{i + 1}  ");
+    for (int j = 0; j < sentences.Length; j++)
+    {
+        float score = Cosine(embeddings[i].Vector.Span, embeddings[j].Vector.Span);
+        Console.Write($"{score,6:F2}");
+    }
+    Console.WriteLine($"   {sentences[i]}");
+}
+
+Console.WriteLine("\nTokens (GPT-4o's tokenizer):");
+Tokenizer tokenizer = TiktokenTokenizer.CreateForModel("gpt-4o");
+
+string[] lines =
+[
+    "Payment is due within 30 days of the invoice date.",
+    "Ödeme, fatura tarihinden itibaren 30 gün içinde yapılmalıdır.",
+    "Die Zahlung ist innerhalb von 30 Tagen ab Rechnungsdatum fällig.",
+];
+
+foreach (string line in lines)
+{
+    int tokens = tokenizer.CountTokens(line);
+    Console.WriteLine($"{line.Length,3} chars  {tokens,3} tokens  {(double)line.Length / tokens,4:F1} chars/token   {line}");
+}
+
+// See the places the Turkish sentence is cut into
+IReadOnlyList<int> ids = tokenizer.EncodeToIds(lines[1]);
+Console.WriteLine(string.Join(" | ", ids.Select(id => tokenizer.Decode([id]))));
 
 static float Cosine(ReadOnlySpan<float> a, ReadOnlySpan<float> b)
 {
