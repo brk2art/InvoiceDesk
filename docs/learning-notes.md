@@ -126,6 +126,8 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
   MidpointRounding.AwayFromZero: 0.025 → 0.03. Otherwise correct invoices fail the VAT check.
 - Compare amounts with a tolerance (one cent), because real invoices round per line.
 - The templates created net10.0 projects: .NET 10 (LTS) for now; .NET 11 when step 8 needs it.
+- Visual Studio has its own copy of the C# compiler. After a new SDK, the editor can show errors the
+  real build doesn't have ("closed is preview"). dotnet build in the terminal is the truth.
 
 **Answer without notes:**
 
