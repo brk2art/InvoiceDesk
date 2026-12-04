@@ -104,30 +104,46 @@ anything. Usual order, outside in: logging → telemetry → cache → limits �
 
 **The idea in my words:**
 The model will fill a C# record, but C# decides whether to trust it. The rules are plain domain code:
-lines = quantity × price, lines add up to net, net × rate = VAT, net + VAT = total.
+lines = quantity × price, lines add up to net, net × rate = VAT, net + VAT − withholding = total.
 Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usable invoice).
 
 **What I built:**
-- src/InvoiceDesk.Core – Invoice and InvoiceLine records, CheckResult (Valid | NeedsReview | Rejected),
-  InvoiceRules.Check. No AI in this project.
-- tests/InvoiceDesk.Core.Tests – my first tests: one valid invoice, each test breaks one thing with "with".
+- src/InvoiceDesk.Core – Invoice and InvoiceLine records, CheckResult (Valid | NeedsReview | Rejected)
+  as a C# 15 closed hierarchy, InvoiceRules.Check, TurkishTax (KDV rates, VKN check digit). No AI here.
+- tests/InvoiceDesk.Core.Tests – an EU and a Turkish invoice; each test breaks one thing with "with".
+- Directory.Build.props – CS8509 (a switch missing a case) is an error in every project.
 
 **Numbers:**
-- 4 tests, 0 failed, ~1.3 s, the same result every run (no model involved).
+- 14 tests (8 facts + 6 VKN rows), 0 failed, under 1 s, the same result every run (no model involved).
 
 **What I learned:**
 - Keep the rules out of the AI: fast, deterministic, testable like any domain code.
 - Collect all the reasons, not just the first: the reviewer sees everything that's wrong at once.
 - "with" on a record = copy and change one property: one known-good invoice, one broken thing per test.
+- To test one rule, keep everything else consistent (the 18 % test changes rate, VAT, withholding and
+  total together, so only the rate is wrong).
+- [Theory] + [InlineData]: one test method, many input rows. Right for "many inputs, one rule".
+- C# 15 "closed": every subtype is in this assembly, so a switch can be checked for every case.
+  No "_ => throw" needed, and a new outcome breaks the build everywhere it isn't handled.
+- C# 15 "union" is for combining types that aren't related (step 2D: Invoice or a failure).
+- Turkey: KDV 20 / 10 / 1 % (0 for exemptions) since July 2023; 18 % is the old rate.
+  Tevkifat: the buyer keeps part of the KDV (e.g. 5/10) and pays it to the tax office;
+  amount payable = net + KDV − withheld KDV.
+- VKN: 10 digits, the last is a check digit from the first nine. C# catches a misread VKN with no AI.
+- A real e-Fatura is UBL-TR XML: parse it, no AI needed. AI is for PDFs, scans, e-Arşiv printouts,
+  foreign suppliers: where there's nothing structured to parse.
 
 **Gotchas:**
 - Money is decimal, never float/double (floats drift: step 0).
 - Math.Round uses banker's rounding by default: 0.025 → 0.02. Invoices need
   MidpointRounding.AwayFromZero: 0.025 → 0.03. Otherwise correct invoices fail the VAT check.
 - Compare amounts with a tolerance (one cent), because real invoices round per line.
-- The templates created net10.0 projects: .NET 10 (LTS) for now; .NET 11 when step 8 needs it.
+- "closed" replaces "abstract": a closed type is abstract automatically; writing both is an error.
 - Visual Studio has its own copy of the C# compiler. After a new SDK, the editor can show errors the
   real build doesn't have ("closed is preview"). dotnet build in the terminal is the truth.
+- My VKN test values prove my code matches the published algorithm, not reality: add one real VKN
+  from a real invoice.
+- .NET 11: global.json pins the SDK for this repo; projects target net11.0, so C# 15 is on.
 
 **Answer without notes:**
 
@@ -140,8 +156,8 @@ decimal and DateOnly. One place can fail (TryGetResult), and after that the comp
 But typed means the SHAPE is right, not the VALUES. That's what the rules are for.
 
 2. What should happen when the model returns a valid record with a wrong total?
-The rules catch it: Net + VAT ≠ Total → NeedsReview, with the reason. Never fix it silently: not in C#,
-not by asking the model again and taking whatever it says. A wrong total has two possible causes: the
-model misread the PDF, or the supplier's invoice really is wrong. Re-extracting with a stronger model
-(step 4) tells them apart: if both models read the same wrong total, it's the invoice. Either way a
-person decides, and the evals count how often it happens.
+The rules catch it: Net + VAT − withholding ≠ Total → NeedsReview, with the reason. Never fix it
+silently: not in C#, not by asking the model again and taking whatever it says. A wrong total has two
+possible causes: the model misread the PDF, or the supplier's invoice really is wrong. Re-extracting
+with a stronger model (step 4) tells them apart: if both models read the same wrong total, it's the
+invoice. Either way a person decides, and the evals count how often it happens.

@@ -29,8 +29,26 @@ public static class InvoiceRules
         if (!Close(expectedVat, invoice.Vat))
             reasons.Add($"VAT should be {expectedVat}, but is {invoice.Vat}.");
 
-        if (!Close(invoice.Net + invoice.Vat, invoice.Total))
-            reasons.Add($"Net + VAT is {invoice.Net + invoice.Vat}, but the total is {invoice.Total}.");
+        // The amount payable: tevkifat (withholding) is the part of the VAT the buyer pays to the tax office
+        decimal payable = invoice.Net + invoice.Vat - invoice.Withholding;
+        if (!Close(payable, invoice.Total))
+            reasons.Add($"Net + VAT − withholding is {payable}, but the total is {invoice.Total}.");
+
+        if (invoice.Withholding < 0 || invoice.Withholding > invoice.Vat)
+            reasons.Add($"Withholding {invoice.Withholding} must be between 0 and the VAT ({invoice.Vat}).");
+
+        if (invoice.SupplierCountry == "TR")
+        {
+            if (!TurkishTax.IsValidVkn(invoice.SupplierVatId))
+                reasons.Add($"{invoice.SupplierVatId} is not a valid VKN (the check digit doesn't match).");
+
+            if (!TurkishTax.KdvRates.Contains(invoice.VatRate))
+                reasons.Add($"KDV rate {invoice.VatRate * 100:0.##}% isn't a Turkish rate (0, 1, 10 or 20%).");
+        }
+        else if (invoice.Withholding != 0)
+        {
+            reasons.Add("Withholding (tevkifat) only applies to Turkish invoices.");
+        }
 
         if (invoice.DueDate < invoice.IssueDate)
             reasons.Add($"The due date {invoice.DueDate} is before the issue date {invoice.IssueDate}.");
