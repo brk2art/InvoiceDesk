@@ -114,11 +114,17 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
 - Directory.Build.props – CS8509 (a switch missing a case) is an error in every project.
 - src/InvoiceDesk.Samples – the golden set: 20 invoices from C# data (fixed seed), each as a PDF
   (QuestPDF) and an expected.json, with the expected verdict from my own rules.
+- labs/Step2.ParseByHand – PdfPig reads the PDF text, llama3.2 is asked for JSON in the prompt,
+  I parse it with strict System.Text.Json, and compare with the golden set.
 
 **Numbers:**
 - 14 tests (8 facts + 6 VKN rows), 0 failed, under 1 s, the same result every run (no model involved).
 - Golden set: 20 invoices, 12 EU + 8 Turkish; 15 Valid, 5 NeedsReview
   (total-wrong, line-wrong, due-before-issue, old-kdv-18, vkn-typo).
+- JSON in the prompt, llama3.2: parsed 0/20. Every answer WAS valid JSON (no prose, no markdown),
+  but "Number" came back as a number (2041, not "INV-2041").
+- llama3.2 speed: first call 17.6 s (cold), then 3.3–6.3 s per invoice; Turkish ones slower
+  (more tokens). One run of 20 ≈ 80 s.
 
 **What I learned:**
 - Keep the rules out of the AI: fast, deterministic, testable like any domain code.
@@ -140,6 +146,14 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
   is exact by construction. A fixed seed makes the set the same on every run.
 - The generator checks itself: printing each verdict showed every planned mistake, and nothing else.
 - ToString("N2", culture): en-GB writes 1,240.00, tr-TR writes 1.240,00 – the same decimal.
+- A field's NAME is part of the prompt: "Number" made the model return a number. Plain-text prompts
+  can't say "this is a string"; a JSON schema can.
+- Valid JSON ≠ the right shape ≠ the right values. llama3.2 took a price as the invoice number (05-NL)
+  and invented the Turkish invoice numbers (13, 456, 16650000…).
+- llama3.2 damages Turkish text ("A.Ş." → "Aü", "Şti." → "Çti", even an invented "Özgürtasiye"):
+  the same weakness as nomic-embed-text in step 0.
+- Fixing a model's output by hand is an arms race. Fix the shape with a schema; judge the values
+  with rules and evals.
 
 **Gotchas:**
 - Money is decimal, never float/double (floats drift: step 0).
@@ -153,18 +167,21 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
   from a real invoice.
 - System.Text.Json escapes ş, ğ, ı as \u015F by default: UnsafeRelaxedJsonEscaping keeps them readable
   ("unsafe" only matters when JSON goes into HTML).
+- By default System.Text.Json fills a MISSING field with 0 or null, silently.
+  RespectRequiredConstructorParameters + RespectNullableAnnotations make it fail loudly.
 - QuestPDF needs a license setting (Community: free for individuals and small companies; check terms).
 - .NET 11: global.json pins the SDK for this repo; projects target net11.0, so C# 15 is on.
 
 **Answer without notes:**
 
 1. Why typed over parsed?
-If I ask for JSON in the prompt and parse it myself, the model adds text around it ("Here is the JSON:"),
-wraps it in markdown, writes 1.240,00 instead of 1240.00, renames or drops fields. My parsing breaks
-in new ways every week. Typed: MEAI builds a JSON schema from my C# record and sends it with the request
-(structured output); the provider keeps the answer to that shape, and MEAI turns it into an Invoice with
-decimal and DateOnly. One place can fail (TryGetResult), and after that the compiler checks everything.
-But typed means the SHAPE is right, not the VALUES. That's what the rules are for.
+If I ask for JSON in the prompt and parse it myself, the answer breaks in ways I can't predict. I saw it:
+0/20 parsed, because the model decided "Number" was a number. Others add text around the JSON, wrap it
+in markdown, write 1.240,00. Typed: MEAI builds a JSON schema from my C# record and sends it with the
+request (structured output); the provider keeps the answer to that shape, and MEAI turns it into an
+Invoice with decimal and DateOnly. One place can fail (TryGetResult), and after that the compiler checks
+everything. But typed means the SHAPE is right, not the VALUES (llama3.2 invented invoice numbers).
+That's what the rules and the evals are for.
 
 2. What should happen when the model returns a valid record with a wrong total?
 The rules catch it: Net + VAT − withholding ≠ Total → NeedsReview, with the reason. Never fix it

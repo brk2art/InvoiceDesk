@@ -4,6 +4,7 @@
     <Project Path="labs/Step1.ChatClient/Step1.ChatClient.csproj" />
     <Project Path="labs/Step1.Pipeline/Step1.Pipeline.csproj" />
     <Project Path="labs/Step1.RawHttp/Step1.RawHttp.csproj" />
+    <Project Path="labs/Step2.ParseByHand/Step2.ParseByHand.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/InvoiceDesk.Core/InvoiceDesk.Core.csproj" />
