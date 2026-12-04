@@ -1,0 +1,29 @@
+{
+  "Id": "19-TR",
+  "Language": "tr",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "ABC2026000000019",
+    "SupplierName": "Başkent Kırtasiye A.Ş.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "9876543217",
+    "IssueDate": "2026-11-10",
+    "DueDate": "2026-12-10",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 645.00,
+    "VatRate": 0.20,
+    "Vat": 129.00,
+    "Withholding": 0.00,
+    "Total": 774.00,
+    "Lines": [
+      {
+        "Description": "Dosya klasörü",
+        "Quantity": 10,
+        "UnitPrice": 64.50,
+        "Amount": 645.00
+      }
+    ]
+  }
+}

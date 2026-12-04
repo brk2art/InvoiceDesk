@@ -1,0 +1,29 @@
+{
+  "Id": "11-NL",
+  "Language": "en",
+  "Mistake": "due-before-issue",
+  "ExpectedVerdict": "NeedsReview",
+  "Invoice": {
+    "Number": "INV-2051",
+    "SupplierName": "Lumen Office BV",
+    "SupplierCountry": "NL",
+    "SupplierVatId": "NL123456789B01",
+    "IssueDate": "2026-11-18",
+    "DueDate": "2026-11-13",
+    "PurchaseOrder": "PO-81",
+    "Currency": "EUR",
+    "Net": 319.60,
+    "VatRate": 0.21,
+    "Vat": 67.12,
+    "Withholding": 0.00,
+    "Total": 386.72,
+    "Lines": [
+      {
+        "Description": "Desk lamp LED",
+        "Quantity": 8,
+        "UnitPrice": 39.95,
+        "Amount": 319.60
+      }
+    ]
+  }
+}

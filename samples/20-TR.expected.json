@@ -1,0 +1,41 @@
+{
+  "Id": "20-TR",
+  "Language": "tr",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "ABC2026000000020",
+    "SupplierName": "Ege Güvenlik Hizmetleri A.Ş.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "1111111114",
+    "IssueDate": "2026-11-04",
+    "DueDate": "2026-12-04",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 259200.00,
+    "VatRate": 0.20,
+    "Vat": 51840.00,
+    "Withholding": 36288.00,
+    "Total": 274752.00,
+    "Lines": [
+      {
+        "Description": "Güvenlik hizmeti, aylık",
+        "Quantity": 2,
+        "UnitPrice": 42000.00,
+        "Amount": 84000.00
+      },
+      {
+        "Description": "Güvenlik hizmeti, aylık",
+        "Quantity": 4,
+        "UnitPrice": 42000.00,
+        "Amount": 168000.00
+      },
+      {
+        "Description": "Kamera sistemi bakımı",
+        "Quantity": 2,
+        "UnitPrice": 3600.00,
+        "Amount": 7200.00
+      }
+    ]
+  }
+}

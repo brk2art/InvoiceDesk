@@ -1,0 +1,35 @@
+{
+  "Id": "18-TR",
+  "Language": "tr",
+  "Mistake": "vkn-typo",
+  "ExpectedVerdict": "NeedsReview",
+  "Invoice": {
+    "Number": "ABC2026000000018",
+    "SupplierName": "Anka Temizlik Ltd. Şti.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "1234567891",
+    "IssueDate": "2026-11-21",
+    "DueDate": "2026-12-21",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 72000.00,
+    "VatRate": 0.20,
+    "Vat": 14400.00,
+    "Withholding": 7200.00,
+    "Total": 79200.00,
+    "Lines": [
+      {
+        "Description": "Ofis temizlik hizmeti, aylık",
+        "Quantity": 3,
+        "UnitPrice": 18500.00,
+        "Amount": 55500.00
+      },
+      {
+        "Description": "Cam temizliği",
+        "Quantity": 6,
+        "UnitPrice": 2750.00,
+        "Amount": 16500.00
+      }
+    ]
+  }
+}

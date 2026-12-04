@@ -1,0 +1,29 @@
+{
+  "Id": "02-NL",
+  "Language": "en",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "INV-2042",
+    "SupplierName": "Lumen Office BV",
+    "SupplierCountry": "NL",
+    "SupplierVatId": "NL123456789B01",
+    "IssueDate": "2026-11-08",
+    "DueDate": "2026-12-08",
+    "PurchaseOrder": "PO-72",
+    "Currency": "EUR",
+    "Net": 223.50,
+    "VatRate": 0.21,
+    "Vat": 46.94,
+    "Withholding": 0.00,
+    "Total": 270.44,
+    "Lines": [
+      {
+        "Description": "Monitor arm",
+        "Quantity": 3,
+        "UnitPrice": 74.50,
+        "Amount": 223.50
+      }
+    ]
+  }
+}

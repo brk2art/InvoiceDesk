@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/InvoiceDesk.Core/InvoiceDesk.Core.csproj" />
+    <Project Path="src/InvoiceDesk.Samples/InvoiceDesk.Samples.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/InvoiceDesk.Core.Tests/InvoiceDesk.Core.Tests.csproj" />

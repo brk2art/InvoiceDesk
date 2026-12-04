@@ -112,9 +112,13 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
   as a C# 15 closed hierarchy, InvoiceRules.Check, TurkishTax (KDV rates, VKN check digit). No AI here.
 - tests/InvoiceDesk.Core.Tests – an EU and a Turkish invoice; each test breaks one thing with "with".
 - Directory.Build.props – CS8509 (a switch missing a case) is an error in every project.
+- src/InvoiceDesk.Samples – the golden set: 20 invoices from C# data (fixed seed), each as a PDF
+  (QuestPDF) and an expected.json, with the expected verdict from my own rules.
 
 **Numbers:**
 - 14 tests (8 facts + 6 VKN rows), 0 failed, under 1 s, the same result every run (no model involved).
+- Golden set: 20 invoices, 12 EU + 8 Turkish; 15 Valid, 5 NeedsReview
+  (total-wrong, line-wrong, due-before-issue, old-kdv-18, vkn-typo).
 
 **What I learned:**
 - Keep the rules out of the AI: fast, deterministic, testable like any domain code.
@@ -132,6 +136,10 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
 - VKN: 10 digits, the last is a check digit from the first nine. C# catches a misread VKN with no AI.
 - A real e-Fatura is UBL-TR XML: parse it, no AI needed. AI is for PDFs, scans, e-Arşiv printouts,
   foreign suppliers: where there's nothing structured to parse.
+- Golden data from ONE source: the same C# object becomes the PDF and the expected.json, so the truth
+  is exact by construction. A fixed seed makes the set the same on every run.
+- The generator checks itself: printing each verdict showed every planned mistake, and nothing else.
+- ToString("N2", culture): en-GB writes 1,240.00, tr-TR writes 1.240,00 – the same decimal.
 
 **Gotchas:**
 - Money is decimal, never float/double (floats drift: step 0).
@@ -143,6 +151,9 @@ Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usabl
   real build doesn't have ("closed is preview"). dotnet build in the terminal is the truth.
 - My VKN test values prove my code matches the published algorithm, not reality: add one real VKN
   from a real invoice.
+- System.Text.Json escapes ş, ğ, ı as \u015F by default: UnsafeRelaxedJsonEscaping keeps them readable
+  ("unsafe" only matters when JSON goes into HTML).
+- QuestPDF needs a license setting (Community: free for individuals and small companies; check terms).
 - .NET 11: global.json pins the SDK for this repo; projects target net11.0, so C# 15 is on.
 
 **Answer without notes:**

@@ -1,0 +1,35 @@
+{
+  "Id": "07-DE",
+  "Language": "en",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "INV-2047",
+    "SupplierName": "Delta Freight GmbH",
+    "SupplierCountry": "DE",
+    "SupplierVatId": "DE123456789",
+    "IssueDate": "2026-11-01",
+    "DueDate": "2026-12-01",
+    "PurchaseOrder": "PO-77",
+    "Currency": "EUR",
+    "Net": 410.00,
+    "VatRate": 0.19,
+    "Vat": 77.90,
+    "Withholding": 0.00,
+    "Total": 487.90,
+    "Lines": [
+      {
+        "Description": "Fuel surcharge",
+        "Quantity": 8,
+        "UnitPrice": 37.50,
+        "Amount": 300.00
+      },
+      {
+        "Description": "Waiting time, per hour",
+        "Quantity": 2,
+        "UnitPrice": 55.00,
+        "Amount": 110.00
+      }
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "Id": "16-TR",
+  "Language": "tr",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "ABC2026000000016",
+    "SupplierName": "Başkent Kırtasiye A.Ş.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "9876543217",
+    "IssueDate": "2026-11-11",
+    "DueDate": "2026-12-11",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 2221.50,
+    "VatRate": 0.20,
+    "Vat": 444.30,
+    "Withholding": 0.00,
+    "Total": 2665.80,
+    "Lines": [
+      {
+        "Description": "A4 fotokopi kağıdı, 500 yaprak",
+        "Quantity": 10,
+        "UnitPrice": 189.90,
+        "Amount": 1899.00
+      },
+      {
+        "Description": "Dosya klasörü",
+        "Quantity": 5,
+        "UnitPrice": 64.50,
+        "Amount": 322.50
+      }
+    ]
+  }
+}

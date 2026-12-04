@@ -1,0 +1,29 @@
+{
+  "Id": "09-SE",
+  "Language": "en",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "INV-2049",
+    "SupplierName": "Nordic Paper AB",
+    "SupplierCountry": "SE",
+    "SupplierVatId": "SE556677889901",
+    "IssueDate": "2026-11-19",
+    "DueDate": "2026-12-19",
+    "PurchaseOrder": "PO-79",
+    "Currency": "EUR",
+    "Net": 56.70,
+    "VatRate": 0.25,
+    "Vat": 14.18,
+    "Withholding": 0.00,
+    "Total": 70.88,
+    "Lines": [
+      {
+        "Description": "Envelopes C4, 250 pcs",
+        "Quantity": 3,
+        "UnitPrice": 18.90,
+        "Amount": 56.70
+      }
+    ]
+  }
+}

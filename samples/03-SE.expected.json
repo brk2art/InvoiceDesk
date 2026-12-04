@@ -1,0 +1,35 @@
+{
+  "Id": "03-SE",
+  "Language": "en",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "INV-2043",
+    "SupplierName": "Nordic Paper AB",
+    "SupplierCountry": "SE",
+    "SupplierVatId": "SE556677889901",
+    "IssueDate": "2026-11-01",
+    "DueDate": "2026-12-01",
+    "PurchaseOrder": "PO-73",
+    "Currency": "EUR",
+    "Net": 45.00,
+    "VatRate": 0.25,
+    "Vat": 11.25,
+    "Withholding": 0.00,
+    "Total": 56.25,
+    "Lines": [
+      {
+        "Description": "Copy paper A4, 500 sheets",
+        "Quantity": 4,
+        "UnitPrice": 4.50,
+        "Amount": 18.00
+      },
+      {
+        "Description": "Copy paper A4, 500 sheets",
+        "Quantity": 6,
+        "UnitPrice": 4.50,
+        "Amount": 27.00
+      }
+    ]
+  }
+}

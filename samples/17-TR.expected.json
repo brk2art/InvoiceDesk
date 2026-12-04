@@ -1,0 +1,35 @@
+{
+  "Id": "17-TR",
+  "Language": "tr",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "ABC2026000000017",
+    "SupplierName": "Ege Güvenlik Hizmetleri A.Ş.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "1111111114",
+    "IssueDate": "2026-11-23",
+    "DueDate": "2026-12-23",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 378000.00,
+    "VatRate": 0.20,
+    "Vat": 75600.00,
+    "Withholding": 52920.00,
+    "Total": 400680.00,
+    "Lines": [
+      {
+        "Description": "Güvenlik hizmeti, aylık",
+        "Quantity": 4,
+        "UnitPrice": 42000.00,
+        "Amount": 168000.00
+      },
+      {
+        "Description": "Güvenlik hizmeti, aylık",
+        "Quantity": 5,
+        "UnitPrice": 42000.00,
+        "Amount": 210000.00
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "Id": "14-TR",
+  "Language": "tr",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "ABC2026000000014",
+    "SupplierName": "Ege Güvenlik Hizmetleri A.Ş.",
+    "SupplierCountry": "TR",
+    "SupplierVatId": "1111111114",
+    "IssueDate": "2026-11-15",
+    "DueDate": "2026-12-15",
+    "PurchaseOrder": null,
+    "Currency": "TRY",
+    "Net": 18000.00,
+    "VatRate": 0.20,
+    "Vat": 3600.00,
+    "Withholding": 2520.00,
+    "Total": 19080.00,
+    "Lines": [
+      {
+        "Description": "Kamera sistemi bakımı",
+        "Quantity": 5,
+        "UnitPrice": 3600.00,
+        "Amount": 18000.00
+      }
+    ]
+  }
+}

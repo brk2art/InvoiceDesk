@@ -1,0 +1,41 @@
+{
+  "Id": "04-DE",
+  "Language": "en",
+  "Mistake": "total-wrong",
+  "ExpectedVerdict": "NeedsReview",
+  "Invoice": {
+    "Number": "INV-2044",
+    "SupplierName": "Delta Freight GmbH",
+    "SupplierCountry": "DE",
+    "SupplierVatId": "DE123456789",
+    "IssueDate": "2026-11-16",
+    "DueDate": "2026-12-16",
+    "PurchaseOrder": "PO-74",
+    "Currency": "EUR",
+    "Net": 977.50,
+    "VatRate": 0.19,
+    "Vat": 185.73,
+    "Withholding": 0.00,
+    "Total": 1173.23,
+    "Lines": [
+      {
+        "Description": "Waiting time, per hour",
+        "Quantity": 4,
+        "UnitPrice": 55.00,
+        "Amount": 220.00
+      },
+      {
+        "Description": "Pallet transport Berlin–Hamburg",
+        "Quantity": 1,
+        "UnitPrice": 420.00,
+        "Amount": 420.00
+      },
+      {
+        "Description": "Fuel surcharge",
+        "Quantity": 9,
+        "UnitPrice": 37.50,
+        "Amount": 337.50
+      }
+    ]
+  }
+}

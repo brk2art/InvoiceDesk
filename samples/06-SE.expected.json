@@ -1,0 +1,41 @@
+{
+  "Id": "06-SE",
+  "Language": "en",
+  "Mistake": null,
+  "ExpectedVerdict": "Valid",
+  "Invoice": {
+    "Number": "INV-2046",
+    "SupplierName": "Nordic Paper AB",
+    "SupplierCountry": "SE",
+    "SupplierVatId": "SE556677889901",
+    "IssueDate": "2026-11-01",
+    "DueDate": "2026-12-01",
+    "PurchaseOrder": "PO-76",
+    "Currency": "EUR",
+    "Net": 997.00,
+    "VatRate": 0.25,
+    "Vat": 249.25,
+    "Withholding": 0.00,
+    "Total": 1246.25,
+    "Lines": [
+      {
+        "Description": "Toner cartridge",
+        "Quantity": 2,
+        "UnitPrice": 89.00,
+        "Amount": 178.00
+      },
+      {
+        "Description": "Copy paper A4, 500 sheets",
+        "Quantity": 4,
+        "UnitPrice": 4.50,
+        "Amount": 18.00
+      },
+      {
+        "Description": "Toner cartridge",
+        "Quantity": 9,
+        "UnitPrice": 89.00,
+        "Amount": 801.00
+      }
+    ]
+  }
+}
