@@ -14,6 +14,11 @@ public static class InvoiceRules
         // An invoice, but does it add up? Collect every problem, not just the first.
         var reasons = new List<string>();
 
+        // A document number never contains spaces or a colon: "Invoice No: INV-2046" is the label, read along with it.
+        // Without this rule, the cascade accepted that reading: a field no rule checks can be wrong and still pass.
+        if (invoice.Number.Any(char.IsWhiteSpace) || invoice.Number.Contains(':'))
+            reasons.Add($"Invoice number '{invoice.Number}' looks like it includes a label, not just the number.");
+
         for (int i = 0; i < invoice.Lines.Count; i++)
         {
             InvoiceLine line = invoice.Lines[i];

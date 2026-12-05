@@ -31,7 +31,7 @@
 - [x] D · A reviewer's question answered with tools
 
 ### Step 4 – Routing
-- [ ] Fast model first, strong model when the rules flag it
+- [x] Fast model first, strong model when the rules flag it
 - [ ] RoutingChatClient / FailoverChatClient
 - [ ] Vision model for scanned invoices (DataContent)
 
@@ -381,3 +381,90 @@ exact, instant, free, no model. A tool is for when the model has to decide what 
 question ("why was INV-2048 flagged, and is its order used up?"). Even then, every fact C# can compute
 goes into the tool result. Tools that change something need their arguments checked in C#, or a
 person's approval (ApprovalRequiredAIFunction), because a model can make arguments up.
+
+## Step 4 – Routing
+
+**The idea in my words:**
+Three ways to choose a model: a CASCADE (after the answer: cheap model first, escalate when a check
+fails), ROUTING (before the request, by a policy), FAILOVER (when a model errors). My rules make the
+cascade natural: a misread almost never adds up, so "passed every rule" is a cheap signal to stop.
+Routing picks by what I know before the request (here: does it use tools?), from my own measurements.
+
+**What I built:**
+- src/InvoiceDesk.Ai – ExtractionCascade: llama3.2 first, matched and checked in C#; qwen2.5:7b only
+  when the rules aren't satisfied. One invoice at a time, or batched (all fast first, then strong),
+  with IProgress<string> reports. "Both readings fail for the same reasons" = the invoice is wrong.
+- ExtractedInvoice.ToInvoice() decides what "absent" means (null, "", "-", "N/A" → null).
+- InvoiceRules: an invoice number with a space or colon needs review (a label read with the number).
+- labs/Step4.Cascade – the cascade on the golden set: --batch, --only TR; prints the rules' reasons.
+- labs/Step4.Router – PolicyRouter (my own IChatClient that forwards to another), the same policy with
+  RoutingChatClient.Create (MEAI 10.9+, [Experimental] MEAI001), and an --all-strong baseline.
+  The router sits OUTSIDE the tool loop and picks a whole pipeline once per request.
+
+**Numbers:**
+
+| All 20 golden invoices                       | Verdicts | Fields     | Strong used | Time      |
+|----------------------------------------------|----------|------------|-------------|-----------|
+| llama3.2 alone (step 2)                      | 12/20    | 93 %       | –           | ≈ 1.8 min |
+| qwen2.5:7b alone (step 2)                    | 19/20    | 100 %      | 20/20       | ≈ 17 min  |
+| Cascade one by one (before the empty-PO fix) | 14/20    | 259/260    | 16/20       | 24.7 min  |
+| Cascade batched                              | 20/20    | 279/280    | 14/20       | 14.0 min  |
+
+- Routing, 4 mixed requests (2 with tools, 2 summaries): my router 78 s, RoutingChatClient 78 s,
+  everything on qwen2.5:7b 53 s. Swaps: a summary took 15–17 s on llama3.2 (≈ 4–5 s warm); a tool
+  question took 21–27 s after a swap vs 6 s without one.
+
+**What I learned:**
+- Cascade time ≈ fast time + share escalated × (strong time + swap time). It only pays when the fast
+  model settles enough cases AND switching models is cheap.
+- On a GPU that holds one model at a time, every switch reloads a model. Batching by model (all fast,
+  then all strong) = one swap in total: 24.7 → 14.0 min.
+- The cascade beat both models alone: the rules pick whichever reading passes, so the models cover for
+  each other (17-TR: llama read it right, where qwen alone misread its lines).
+- "Passed every rule" is only as good as the rules' coverage: "Invoice No: INV-2046" was accepted
+  because no rule checked the number. Fix = one more rule, not a better model.
+- Two readings agreeing on the TOTAL doesn't mean the failure is in the total. The real signal is
+  two readings failing for the SAME REASONS.
+- Before blaming the model, check my own boundary: the model wrote "" for "no purchase order", and my
+  matching treated "" as a number. C# decides what "absent" means, once, at the boundary.
+- Routing decisions need CURRENT measurements: "llama fails 8/8 Turkish" was measured before two fixes;
+  now it passes 2/8.
+- A router is just an IChatClient that forwards to another IChatClient: nothing else has to know it
+  exists. RoutingChatClient takes the same decision; the library adds the plumbing.
+- Where the router sits matters: inside UseFunctionInvocation it would re-decide every round, and the
+  last round has no tools, so "tools → strong" would flip to fast. Outside, it decides once.
+- Live requests can't be batched: routing between two local models on one small GPU was slower than
+  one resident model (78 vs 53 s). Routing pays when the models stay loaded (bigger GPU, separate
+  hosts, cloud).
+- Route by measured FITNESS, not size: qwen2.5:7b drifted into Chinese mid-summary; llama3.2's
+  summaries stayed in English. "No tools → llama3.2" was right for quality, not just speed.
+- Free text needs its own checks: a C# guard can catch the wrong language (deterministic); a fluent
+  factual error ("VAT 25% of 4.50") needs an evaluation with a judge (step 6).
+- Instructions written for one case leak into others: "when found = false, say what the problem is"
+  made the model call an empty, correct list "a problem".
+
+**Gotchas:**
+- A long batch that prints nothing looks hung: report progress (IProgress<T>).
+- Progress<T> posts to the SynchronizationContext, or to the thread pool in a console app: lines can
+  come out of order or after the end. In a console, use a synchronous IProgress<T>.
+- PurchaseOrder wasn't measured, so the empty string was invisible: measure every field the rules use.
+- [Experimental] APIs (MEAI001) are a compile error until I opt in with #pragma warning disable,
+  as narrowly as possible.
+- The conference slide showed SelectedChatClient; the current source returns IChatClient. Follow
+  the code, not the slide.
+- On this machine single-request timings are noisy (heat, CPU/GPU split, swaps): compare whole runs.
+
+**Answer without notes:**
+
+1. Where does the routing policy live, and why in my app rather than in the prompt?
+In C#: one Policy.Choose method with its reasons next to it, used by both routers, and the cascade's
+decision is my rules' verdict, not a model's opinion. A prompt can't count model swaps, measure cost,
+or be tested; C# can, and gives the same decision every time. The models are configuration; the
+policy is code.
+
+2. When does a cascade or a router pay off, and when doesn't it?
+When the cheap model handles a large share of requests AND switching is cheap. My numbers: the cascade
+one by one, with a swap per invoice, was slower than the strong model alone (24.7 vs 17 min); batched,
+with one swap, it was faster and more accurate (14.0 min, 20/20). Live routing on my single GPU was
+slower than one resident model (78 vs 53 s), but it still chose the better model for summaries, because
+qwen2.5:7b drifted into Chinese.

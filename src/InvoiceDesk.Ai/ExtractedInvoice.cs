@@ -30,10 +30,17 @@ public sealed record ExtractedInvoice(
         if (!TryParseDate(DueDateAsPrinted, out DateOnly due))
             return new ExtractionFailed($"Due date '{DueDateAsPrinted}' isn't in a format I accept.");
 
-        // The PDF prints withholding as a deduction (-2.520,00); in the domain it's a positive amount
-        return new Invoice(Number, SupplierName, SupplierCountry, SupplierVatId, issued, due, PurchaseOrder,
+        // The PDF prints withholding as a deduction (-2.520,00); in the domain it's a positive amount.
+        // "No purchase order" arrives as null, "", "-" or "N/A"; in the domain it's null.
+        return new Invoice(Number, SupplierName, SupplierCountry, SupplierVatId, issued, due, Absent(PurchaseOrder),
             Currency, Net, VatRate, Vat, Math.Abs(Withholding), Total, Lines);
     }
+
+    // C# decides what "absent" means, once, at the boundary
+    private static string? Absent(string? value) =>
+        string.IsNullOrWhiteSpace(value) || value.Trim() is "-" || value.Trim().ToUpperInvariant() is "N/A" or "NONE" or "NULL"
+            ? null
+            : value.Trim();
 
     private static bool TryParseDate(string text, out DateOnly date) =>
         DateOnly.TryParseExact(text.Trim(), DateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);

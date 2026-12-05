@@ -107,6 +107,15 @@ public class InvoiceRulesTests
         Assert.Contains(review.Reasons, r => r.Contains("KDV rate"));
     }
 
+    [Fact]
+    public void A_number_read_together_with_its_label_needs_review()
+    {
+        Invoice invoice = ValidInvoice() with { Number = "Invoice No: INV-2041" };
+
+        NeedsReview review = Assert.IsType<NeedsReview>(InvoiceRules.Check(invoice));
+        Assert.Contains(review.Reasons, r => r.Contains("label"));
+    }
+
     [Theory]
     [InlineData("1234567890", true)]
     [InlineData("9876543217", true)]
