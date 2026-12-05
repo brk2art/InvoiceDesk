@@ -26,11 +26,11 @@
 
 ### Step 3 – Tools
 - [x] A · Master data + matching in C# (code written: run tests, commit)
-- [ ] B · Tool loop by hand: the model asks, my code runs the lookup
-- [ ] C · UseFunctionInvocation replaces my loop; read its source
+- [x] B · Tool loop by hand: the model asks, my code runs the lookup
+- [x] C · UseFunctionInvocation replaces my loop; read its source
 - [ ] D · A reviewer's question answered with tools
 
-### Step 4 – Routing (after e-YDS, Dec 19)
+### Step 4 – Routing
 - [ ] Fast model first, strong model when the rules flag it
 - [ ] RoutingChatClient / FailoverChatClient
 - [ ] Vision model for scanned invoices (DataContent)
@@ -300,13 +300,18 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
 - src/InvoiceDesk.Core – MasterData (suppliers, purchase orders) and InvoiceMatching: the supplier is
   found by VKN / VAT number in OUR data, and the official name and country replace what the model read.
   Purchase order checks: exists, same supplier, not fully invoiced, net not above the order.
-- labs/Step3.ToolLoop – the tool loop by hand: AIFunctionFactory turns C# methods into tools; the model
-  answers with FunctionCallContent; my code runs the method and sends a FunctionResultContent back.
+- labs/Step3.ToolLoop – the tool loop by hand (dotnet run -- hand): AIFunctionFactory turns C# methods
+  into tools; the model answers with FunctionCallContent; my code runs the method and sends a
+  FunctionResultContent back. Then the same with UseFunctionInvocation (dotnet run), with a logger
+  inside it that shows every round trip.
 
 **Numbers:**
 - 21 tests (7 new), 0 failed.
-- llama3.2, 3 questions: every one answered in 2 rounds. First version: one question made 3 calls in
-  one round (a duplicate, and a placeholder argument "VAT number of the supplier").
+- llama3.2, 3 questions: every one answered in 2 model calls. First version: one question made 3 calls
+  in one round (a duplicate, and a placeholder argument "VAT number of the supplier").
+- My loop and UseFunctionInvocation: the same 3 answers, word for word.
+- Inside the middleware: 1st call with 2 messages (system + user), 2nd call with 4 (+ the model's
+  request + the tool result). The response holds 3 messages: request, result, answer.
 
 **What I learned:**
 - Our own data is the truth, the PDF is a claim. Identify by ID, take the name from our data:
@@ -319,7 +324,8 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
 - The loop: ask → the model returns tool requests → MY code runs them → results go back as
   ChatRole.Tool messages (matched by CallId) → ask again. The model's own turn must go into the history.
 - A model can request several tools at once (parallel calls). Dependent calls (step 2 needs step 1's
-  result) are where small models fail: llama3.2 made up a placeholder argument.
+  result) are where small models fail: llama3.2 made up a placeholder argument, and never chained
+  find_purchase_order → find_supplier on its own.
 - A tool with an effect called with a made-up argument would be dangerous: tools that change things need
   their arguments checked in C#, or shouldn't be tools at all. Mine only read.
 - A tool's answer is the model's next instruction. null says nothing; { found: false, problem: "…" }
@@ -327,20 +333,29 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
   repeated the fact instead of inventing "Vergütungsnummer".
 - The tool's data is trustworthy; the model's prose around it isn't.
 - Tool names and descriptions are part of the prompt: changing them changed the model's behavior.
-- My own safety rules in the loop: at most 3 rounds, and only tools I gave it can run.
+- UseFunctionInvocation() is my loop as middleware. A layer added AFTER it sits inside the loop and
+  sees every round trip (the step 1 order lesson again).
+- What the library adds (FunctionInvokingChatClient): MaximumIterationsPerRequest (default 40),
+  MaximumConsecutiveErrorsPerRequest (3), IncludeDetailedErrors (false: a throwing tool sends a generic
+  error, so exception details don't leak to the model), AllowConcurrentInvocation (false),
+  TerminateOnUnknownCalls (false), no tools on the last round so the model must answer in text, and
+  ApprovalRequiredAIFunction: the call becomes a ToolApprovalRequestContent for a person to approve.
 
 **Gotchas:**
 - The run before saving looked identical: check the output shape ({"found":…}) to know which code ran.
+- In a file with top-level statements, classes go at the END, after all the statements.
 
 **Answer without notes:**
 
 1. Who actually runs the tool?
 My code. The model only writes a request: a tool name and arguments (FunctionCallContent). My code decides
 whether to run it, runs the C# method, and sends the result back (FunctionResultContent with the same
-CallId). The model never touches my database; it only sees what my tool returns.
+CallId). The model never touches my database; it only sees what my tool returns. With
+UseFunctionInvocation the middleware does this for me, but it's still my code that runs.
 
 2. When should the model call a tool, and when should C# just do the lookup?
 If C# knows exactly which lookup to make (after extraction I have the VKN, so look it up), C# does it:
 exact, instant, free, no model. A tool is for when the model has to decide what it needs to answer a
 question ("why was INV-2048 flagged, and is its order used up?"). Tools that change something need
-their arguments checked in C#, or a person's approval, because a model can make arguments up.
+their arguments checked in C#, or a person's approval (ApprovalRequiredAIFunction), because a model can
+make arguments up.

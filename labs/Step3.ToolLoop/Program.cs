@@ -5,7 +5,20 @@ using OllamaSharp;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+// Usage: dotnet run -- [hand]   (no argument: the library runs the loop)
+bool byHand = args.Length > 0 && args[0] == "hand";
+
 IChatClient client = new OllamaApiClient(new Uri("http://localhost:11434"), "llama3.2");
+
+// Part C: the library runs the loop. My logger sits INSIDE it, so it sees every round trip.
+IChatClient auto = new ChatClientBuilder(client)
+    .UseFunctionInvocation(configure: f => f.MaximumIterationsPerRequest = 3)   // my "3 rounds" rule, now a setting
+    .Use(inner => new RoundLogger(inner))
+    .Build();
+
+const string SystemPrompt =
+    "You answer a reviewer's questions about invoices. Use the tools to look things up. " +
+    "Never guess data a tool can give you. If a tool says found = false, say what the problem is.";
 
 // Our own data: the same suppliers as the golden set, and a few purchase orders
 var data = new MasterData(
@@ -34,20 +47,37 @@ List<AIFunction> tools =
         "Finds a purchase order by its number, for example PO-71.")
 ];
 
-await Ask("Is the supplier with VAT number SE556677889901 in our list? What is its official name?");
-await Ask("Invoice INV-2044 refers to purchase order PO-74. Does that order exist, which supplier is it for, and is it already fully invoiced?");
-await Ask("Who is the supplier with VKN 1234567891?");
+string[] questions =
+[
+    "Is the supplier with VAT number SE556677889901 in our list? What is its official name?",
+    "Invoice INV-2044 refers to purchase order PO-74. Does that order exist, which supplier is it for, and is it already fully invoiced?",
+    "Who is the supplier with VKN 1234567891?",
+];
 
-async Task Ask(string question)
+Console.WriteLine(byHand ? "Mode: my own loop" : "Mode: UseFunctionInvocation");
+
+foreach (string question in questions)
 {
     Console.WriteLine($"\n=== {question}");
+    if (byHand) await AskByHand(question);
+    else await AskAuto(question);
+}
 
-    List<ChatMessage> messages =
-    [
-        new(ChatRole.System, "You answer a reviewer's questions about invoices. Use the tools to look things up. " +
-                             "Never guess data a tool can give you. If a tool returns null, say it wasn't found."),
-        new(ChatRole.User, question)
-    ];
+// Part C: one call. The middleware repeats ask → run tools → ask, until the model answers with text.
+async Task AskAuto(string question)
+{
+    ChatResponse response = await auto.GetResponseAsync(
+        [new(ChatRole.System, SystemPrompt), new(ChatRole.User, question)],
+        new ChatOptions { Tools = [.. tools], Temperature = 0 });
+
+    // The response holds the whole exchange: tool requests, tool results and the final answer
+    Console.WriteLine($"  answer ({response.Messages.Count} messages in the exchange): {response.Text}");
+}
+
+// Part B: my own loop, unchanged
+async Task AskByHand(string question)
+{
+    List<ChatMessage> messages = [new(ChatRole.System, SystemPrompt), new(ChatRole.User, question)];
     var options = new ChatOptions { Tools = [.. tools], Temperature = 0 };
 
     for (int round = 1; round <= 3; round++)   // my own safety rule: at most 3 rounds
@@ -58,7 +88,7 @@ async Task Ask(string question)
         List<FunctionCallContent> calls = response.Messages
             .SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
 
-        if(calls.Count == 0)        // no requests: this is the final answer
+        if (calls.Count == 0)
         {
             Console.WriteLine($"  answer (round {round}): {response.Text}");
             return;
@@ -68,11 +98,10 @@ async Task Ask(string question)
         {
             Console.WriteLine($"  round {round} · model asks: {call.Name}({JsonSerializer.Serialize(call.Arguments)})");
 
-            // Only tools WE gave it can run. An unknown name gets an error back, never an exception.
             AIFunction? tool = tools.FirstOrDefault(t => t.Name == call.Name);
             object? result = tool is null
-                 ? $"Error: there is no tool called {call.Name}."
-                 : await tool.InvokeAsync(new AIFunctionArguments(call.Arguments));
+                ? $"Error: there is no tool called {call.Name}."
+                : await tool.InvokeAsync(new AIFunctionArguments(call.Arguments));
 
             Console.WriteLine($"            my code ran it → {JsonSerializer.Serialize(result)}");
             messages.Add(new ChatMessage(ChatRole.Tool, [new FunctionResultContent(call.CallId, result)]));
@@ -81,6 +110,7 @@ async Task Ask(string question)
 
     Console.WriteLine("  stopped: no answer after 3 rounds");
 }
+
 
 // A tool's answer is the model's next instruction: say WHAT went wrong, never just null
 object FindSupplier(string vatId)
@@ -105,4 +135,30 @@ object FindPurchaseOrder(string number)
         return new { found = true, order };
 
     return new { found = false, problem = $"Purchase order {number} doesn't exist." };
+}
+
+// A layer INSIDE UseFunctionInvocation: it sees each call to the model, one per round of the loop
+sealed class RoundLogger(IChatClient inner) : DelegatingChatClient(inner)
+{
+    public override async Task<ChatResponse> GetResponseAsync(
+        IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        List<ChatMessage> history = [.. messages];
+
+        // The tool results the middleware just added, on their way to the model
+        foreach (FunctionResultContent result in history[^1].Contents.OfType<FunctionResultContent>())
+            Console.WriteLine($"            middleware ran it → {JsonSerializer.Serialize(result.Result)}");
+
+        ChatResponse response = await base.GetResponseAsync(history, options, cancellationToken);
+
+        List<FunctionCallContent> calls = response.Messages
+            .SelectMany(m => m.Contents).OfType<FunctionCallContent>().ToList();
+
+        Console.WriteLine(calls.Count == 0
+            ? $"  model call with {history.Count} messages → final text"
+            : $"  model call with {history.Count} messages → asks: " +
+              string.Join(", ", calls.Select(c => $"{c.Name}({JsonSerializer.Serialize(c.Arguments)})")));
+
+        return response;
+    }
 }
