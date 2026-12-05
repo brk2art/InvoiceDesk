@@ -103,89 +103,125 @@ anything. Usual order, outside in: logging → telemetry → cache → limits �
 ## Step 2 – Typed results, checked by C#
 
 **The idea in my words:**
-The model will fill a C# record, but C# decides whether to trust it. The rules are plain domain code:
+The model fills a C# record, but C# decides whether to trust it. The rules are plain domain code:
 lines = quantity × price, lines add up to net, net × rate = VAT, net + VAT − withholding = total.
 Three outcomes: Valid, NeedsReview (with all the reasons), Rejected (not a usable invoice).
+The model copies what's printed; C# converts it (dates, signs) and judges it.
 
 **What I built:**
 - src/InvoiceDesk.Core – Invoice and InvoiceLine records, CheckResult (Valid | NeedsReview | Rejected)
   as a C# 15 closed hierarchy, InvoiceRules.Check, TurkishTax (KDV rates, VKN check digit). No AI here.
 - tests/InvoiceDesk.Core.Tests – an EU and a Turkish invoice; each test breaks one thing with "with".
-- Directory.Build.props – CS8509 (a switch missing a case) is an error in every project.
+- Directory.Build.props – CS8509 and CS8655 (a switch missing a case, or null) are errors everywhere.
 - src/InvoiceDesk.Samples – the golden set: 20 invoices from C# data (fixed seed), each as a PDF
   (QuestPDF) and an expected.json, with the expected verdict from my own rules.
-- labs/Step2.ParseByHand – PdfPig reads the PDF text, llama3.2 is asked for JSON in the prompt,
-  I parse it with strict System.Text.Json, and compare with the golden set.
+- labs/Step2.ParseByHand – JSON described in the prompt, parsed by hand with strict System.Text.Json.
+- src/InvoiceDesk.Ai – InvoiceExtractor: GetResponseAsync<ExtractedInvoice> (a DTO with dates as printed),
+  ToInvoice() converts in C#, and it returns a C# 15 union: Extraction(Invoice, ExtractionFailed).
+- labs/Step2.Typed – runs the golden set per model: schema OK, 13 fields compared, verdict, time.
 
 **Numbers:**
-- 14 tests (8 facts + 6 VKN rows), 0 failed, under 1 s, the same result every run (no model involved).
+- 14 tests, 0 failed, under 1 s, the same result every run (no model involved).
 - Golden set: 20 invoices, 12 EU + 8 Turkish; 15 Valid, 5 NeedsReview
   (total-wrong, line-wrong, due-before-issue, old-kdv-18, vkn-typo).
-- JSON in the prompt, llama3.2: parsed 0/20. Every answer WAS valid JSON (no prose, no markdown),
-  but "Number" came back as a number (2041, not "INV-2041").
-- llama3.2 speed: first call 17.6 s (cold), then 3.3–6.3 s per invoice; Turkish ones slower
-  (more tokens). One run of 20 ≈ 80 s.
+- JSON described in the prompt (llama3.2): parsed 0/20 – "Number" came back as a number.
+- Schema (GetResponseAsync<T>): shape OK 20/20 on every run after that.
+
+| Run                                                 | Fields right    | Verdicts right       |
+|-----------------------------------------------------|-----------------|----------------------|
+| 1. llama3.2, schema only                            | 197/240 (82 %)  | 12/20                |
+| 2. + dates copied, C# converts; + label glossary    | 223/240 (93 %)  | 12/20 (a different 12) |
+| 3. three prompt changes at once                     | 209/240 (87 %)  | 5/20                 |
+| 4. back to run 2, one change (example removed)      | 241/260 (93 %)  | 12/20                |
+| qwen2.5:7b, same prompt as run 4                    | 260/260 (100 %) | 19/20                |
+
+- Speed: llama3.2 (2 GB, fits my GPU) median 4.6 s, 20 invoices ≈ 1.8 min.
+  qwen2.5:7b (5.1 GB, 55 %/45 % CPU/GPU) median ≈ 40 s, one invoice 105 s, 20 invoices ≈ 17 min.
+- Safety: across all runs and both models, none of the 5 broken invoices was ever called Valid.
 
 **What I learned:**
+
+Rules and tests
 - Keep the rules out of the AI: fast, deterministic, testable like any domain code.
 - Collect all the reasons, not just the first: the reviewer sees everything that's wrong at once.
-- "with" on a record = copy and change one property: one known-good invoice, one broken thing per test.
-- To test one rule, keep everything else consistent (the 18 % test changes rate, VAT, withholding and
-  total together, so only the rate is wrong).
-- [Theory] + [InlineData]: one test method, many input rows. Right for "many inputs, one rule".
-- C# 15 "closed": every subtype is in this assembly, so a switch can be checked for every case.
-  No "_ => throw" needed, and a new outcome breaks the build everywhere it isn't handled.
-- C# 15 "union" is for combining types that aren't related (step 2D: Invoice or a failure).
-- Turkey: KDV 20 / 10 / 1 % (0 for exemptions) since July 2023; 18 % is the old rate.
-  Tevkifat: the buyer keeps part of the KDV (e.g. 5/10) and pays it to the tax office;
+- "with" on a record: one known-good invoice, one broken thing per test. To test one rule, keep
+  everything else consistent (the 18 % test changes rate, VAT, withholding and total together).
+- [Theory] + [InlineData]: one test method, many input rows.
+- C# 15 "closed": a switch is checked for every case, no "_ => throw"; a new outcome breaks the build.
+- C# 15 "union": two unrelated types, one result (Invoice or ExtractionFailed). A union can also be
+  empty, so a switch over it needs a null arm.
+
+Turkey
+- KDV 20 / 10 / 1 % (0 for exemptions) since July 2023; 18 % is the old rate.
+  Tevkifat: the buyer keeps part of the KDV and pays it to the tax office;
   amount payable = net + KDV − withheld KDV.
 - VKN: 10 digits, the last is a check digit from the first nine. C# catches a misread VKN with no AI.
 - A real e-Fatura is UBL-TR XML: parse it, no AI needed. AI is for PDFs, scans, e-Arşiv printouts,
   foreign suppliers: where there's nothing structured to parse.
-- Golden data from ONE source: the same C# object becomes the PDF and the expected.json, so the truth
-  is exact by construction. A fixed seed makes the set the same on every run.
-- The generator checks itself: printing each verdict showed every planned mistake, and nothing else.
+
+Golden data
+- ONE source: the same C# object becomes the PDF and the expected.json, so the truth is exact.
+  A fixed seed makes the set the same on every run. The generator checks itself with my rules.
 - ToString("N2", culture): en-GB writes 1,240.00, tr-TR writes 1.240,00 – the same decimal.
-- A field's NAME is part of the prompt: "Number" made the model return a number. Plain-text prompts
-  can't say "this is a string"; a JSON schema can.
-- Valid JSON ≠ the right shape ≠ the right values. llama3.2 took a price as the invoice number (05-NL)
-  and invented the Turkish invoice numbers (13, 456, 16650000…).
-- llama3.2 damages Turkish text ("A.Ş." → "Aü", "Şti." → "Çti", even an invented "Özgürtasiye"):
-  the same weakness as nomic-embed-text in step 0.
-- Fixing a model's output by hand is an arms race. Fix the shape with a schema; judge the values
-  with rules and evals.
+
+Extraction
+- A field's NAME is part of the prompt: "Number" made the model return a number;
+  "IssueDateAsPrinted" makes it copy. Use names on purpose.
+- Valid JSON ≠ the right shape ≠ the right values. A schema fixes the shape, never the values.
+- The model copies, C# converts: dates as printed + DateOnly.TryParseExact took Turkish date errors
+  from 8 of 8 to 0. A DTO (ExtractedInvoice) sits between the model and the domain.
+- Domain knowledge in the prompt works: the Turkish label glossary fixed VKN-as-number and net/total swaps.
+- Example values in a prompt leak into answers ("1.240,00 means 1240.00" → Net 1240.00 on 06-SE).
+- Mentioning a field more invites invented values (withholding filled with the VAT amount).
+- Change ONE thing per run. Three at once gave 5/20, with no way to tell which change hurt.
+- Look per case, not just at the summary: runs 1 and 2 were both 12/20, but not the same 12.
+- Measure every field the rules depend on: Country wasn't measured, and it broke the Turkish rules.
+- A right verdict can hide a wrong read (15-TR: amounts 1000× too small, still "NeedsReview ✓").
+  Measure fields AND verdicts.
+- The rules saw more than my measurement (09-SE, 17-TR: line quantities). Compare lines too (step 6).
+- The rules are a safety net: a misread almost never adds up, so errors fail toward a person,
+  never toward a payment.
+- Don't trust a name the model reads (llama3.2 can't write "Ş"). Identify the supplier by VKN and take
+  the name and country from my own data (step 3).
+- Stop tuning when it plateaus: 20 invoices in one layout, so more tuning = overfitting.
+- A bigger model with the same prompt beat all my prompt tuning (100 % vs 93 %), at about 9× the time.
+  Fast or accurate is a policy my app decides (step 4).
+- My GPU's memory decides which models are fast for me: 2 GB fits, 5.1 GB splits with the CPU.
 
 **Gotchas:**
 - Money is decimal, never float/double (floats drift: step 0).
 - Math.Round uses banker's rounding by default: 0.025 → 0.02. Invoices need
-  MidpointRounding.AwayFromZero: 0.025 → 0.03. Otherwise correct invoices fail the VAT check.
+  MidpointRounding.AwayFromZero: 0.025 → 0.03.
 - Compare amounts with a tolerance (one cent), because real invoices round per line.
 - "closed" replaces "abstract": a closed type is abstract automatically; writing both is an error.
 - Visual Studio has its own copy of the C# compiler. After a new SDK, the editor can show errors the
-  real build doesn't have ("closed is preview"). dotnet build in the terminal is the truth.
-- My VKN test values prove my code matches the published algorithm, not reality: add one real VKN
-  from a real invoice.
-- System.Text.Json escapes ş, ğ, ı as \u015F by default: UnsafeRelaxedJsonEscaping keeps them readable
-  ("unsafe" only matters when JSON goes into HTML).
+  real build doesn't have. dotnet build in the terminal is the truth.
+- My VKN test values prove my code matches the published algorithm, not reality: add one real VKN.
+- System.Text.Json escapes ş, ğ, ı as \u015F by default: UnsafeRelaxedJsonEscaping keeps them readable.
 - By default System.Text.Json fills a MISSING field with 0 or null, silently.
   RespectRequiredConstructorParameters + RespectNullableAnnotations make it fail loudly.
+- Never accept MM/dd next to dd/MM: 04.11.2026 and 04/11/2026 are different days in Turkey and the US.
+- HttpClient's default timeout is 100 s; one invoice took 105 s on qwen2.5:7b.
+  new OllamaApiClient(new HttpClient { BaseAddress = …, Timeout = TimeSpan.FromMinutes(5) }, model).
+- `ollama ps` shows which model is loaded and where it runs (CPU/GPU split). Ollama unloads a model
+  after 5 idle minutes.
+- My terminal prints dates as M/d/yyyy: that's the Windows display format, not the data.
 - QuestPDF needs a license setting (Community: free for individuals and small companies; check terms).
 - .NET 11: global.json pins the SDK for this repo; projects target net11.0, so C# 15 is on.
 
 **Answer without notes:**
 
 1. Why typed over parsed?
-If I ask for JSON in the prompt and parse it myself, the answer breaks in ways I can't predict. I saw it:
-0/20 parsed, because the model decided "Number" was a number. Others add text around the JSON, wrap it
-in markdown, write 1.240,00. Typed: MEAI builds a JSON schema from my C# record and sends it with the
-request (structured output); the provider keeps the answer to that shape, and MEAI turns it into an
-Invoice with decimal and DateOnly. One place can fail (TryGetResult), and after that the compiler checks
-everything. But typed means the SHAPE is right, not the VALUES (llama3.2 invented invoice numbers).
-That's what the rules and the evals are for.
+JSON described in the prompt: 0/20 parsed, because the model chose its own types ("Number" became a
+number). Typed: GetResponseAsync<T> builds a JSON schema from my record and Ollama forces the answer
+into that shape: 20/20. One place can fail (TryGetResult), then the compiler checks everything.
+But typed means the SHAPE is right, not the VALUES: with a perfect shape, llama3.2 still had only
+82 % of fields right. So the model copies (dates as printed), C# converts, and the rules and evals judge.
 
 2. What should happen when the model returns a valid record with a wrong total?
 The rules catch it: Net + VAT − withholding ≠ Total → NeedsReview, with the reason. Never fix it
 silently: not in C#, not by asking the model again and taking whatever it says. A wrong total has two
-possible causes: the model misread the PDF, or the supplier's invoice really is wrong. Re-extracting
-with a stronger model (step 4) tells them apart: if both models read the same wrong total, it's the
-invoice. Either way a person decides, and the evals count how often it happens.
+causes: the model misread the PDF, or the supplier's invoice really is wrong. A stronger model
+re-reading it tells them apart (qwen2.5:7b: 19/20): if it reads the same wrong total, it's the invoice.
+My numbers back this: across every run, no broken invoice was called Valid; misreads only sent good
+invoices to a person, the safe direction. A person decides, and the evals count how often it happens.

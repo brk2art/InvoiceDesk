@@ -5,8 +5,10 @@
     <Project Path="labs/Step1.Pipeline/Step1.Pipeline.csproj" />
     <Project Path="labs/Step1.RawHttp/Step1.RawHttp.csproj" />
     <Project Path="labs/Step2.ParseByHand/Step2.ParseByHand.csproj" />
+    <Project Path="labs/Step2.Typed/Step2.Typed.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/InvoiceDesk.Ai/InvoiceDesk.Ai.csproj" />
     <Project Path="src/InvoiceDesk.Core/InvoiceDesk.Core.csproj" />
     <Project Path="src/InvoiceDesk.Samples/InvoiceDesk.Samples.csproj" />
   </Folder>

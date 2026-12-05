@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
     <!-- A switch that misses an outcome is an error, not a warning -->
-    <WarningsAsErrors>$(WarningsAsErrors);CS8509</WarningsAsErrors>
+    <WarningsAsErrors>$(WarningsAsErrors);CS8509;CS8655</WarningsAsErrors>
   </PropertyGroup>
 </Project>
