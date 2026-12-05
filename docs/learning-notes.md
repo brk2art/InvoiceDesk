@@ -300,9 +300,13 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
 - src/InvoiceDesk.Core – MasterData (suppliers, purchase orders) and InvoiceMatching: the supplier is
   found by VKN / VAT number in OUR data, and the official name and country replace what the model read.
   Purchase order checks: exists, same supplier, not fully invoiced, net not above the order.
+- labs/Step3.ToolLoop – the tool loop by hand: AIFunctionFactory turns C# methods into tools; the model
+  answers with FunctionCallContent; my code runs the method and sends a FunctionResultContent back.
 
 **Numbers:**
 - 21 tests (7 new), 0 failed.
+- llama3.2, 3 questions: every one answered in 2 rounds. First version: one question made 3 calls in
+  one round (a duplicate, and a placeholder argument "VAT number of the supplier").
 
 **What I learned:**
 - Our own data is the truth, the PDF is a claim. Identify by ID, take the name from our data:
@@ -311,12 +315,32 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
   data), not on the model's guess.
 - Normalize IDs (spaces, dashes, case), but never guess: a VAT number without its country prefix
   isn't matched. Guessing an ID is how money goes to the wrong supplier.
+- The model never sees my code or data: only the tool's name, description and parameter schema.
+- The loop: ask → the model returns tool requests → MY code runs them → results go back as
+  ChatRole.Tool messages (matched by CallId) → ask again. The model's own turn must go into the history.
+- A model can request several tools at once (parallel calls). Dependent calls (step 2 needs step 1's
+  result) are where small models fail: llama3.2 made up a placeholder argument.
+- A tool with an effect called with a made-up argument would be dangerous: tools that change things need
+  their arguments checked in C#, or shouldn't be tools at all. Mine only read.
+- A tool's answer is the model's next instruction. null says nothing; { found: false, problem: "…" }
+  tells it what went wrong. With "probably a typo" (proven by the VKN check digit in C#), the model
+  repeated the fact instead of inventing "Vergütungsnummer".
+- The tool's data is trustworthy; the model's prose around it isn't.
+- Tool names and descriptions are part of the prompt: changing them changed the model's behavior.
+- My own safety rules in the loop: at most 3 rounds, and only tools I gave it can run.
 
 **Gotchas:**
-- (none yet)
+- The run before saving looked identical: check the output shape ({"found":…}) to know which code ran.
 
 **Answer without notes:**
 
 1. Who actually runs the tool?
+My code. The model only writes a request: a tool name and arguments (FunctionCallContent). My code decides
+whether to run it, runs the C# method, and sends the result back (FunctionResultContent with the same
+CallId). The model never touches my database; it only sees what my tool returns.
 
 2. When should the model call a tool, and when should C# just do the lookup?
+If C# knows exactly which lookup to make (after extraction I have the VKN, so look it up), C# does it:
+exact, instant, free, no model. A tool is for when the model has to decide what it needs to answer a
+question ("why was INV-2048 flagged, and is its order used up?"). Tools that change something need
+their arguments checked in C#, or a person's approval, because a model can make arguments up.

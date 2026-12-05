@@ -6,6 +6,7 @@
     <Project Path="labs/Step1.RawHttp/Step1.RawHttp.csproj" />
     <Project Path="labs/Step2.ParseByHand/Step2.ParseByHand.csproj" />
     <Project Path="labs/Step2.Typed/Step2.Typed.csproj" />
+    <Project Path="labs/Step3.ToolLoop/Step3.ToolLoop.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/InvoiceDesk.Ai/InvoiceDesk.Ai.csproj" />
