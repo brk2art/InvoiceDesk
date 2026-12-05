@@ -28,7 +28,7 @@
 - [x] A · Master data + matching in C# (code written: run tests, commit)
 - [x] B · Tool loop by hand: the model asks, my code runs the lookup
 - [x] C · UseFunctionInvocation replaces my loop; read its source
-- [ ] D · A reviewer's question answered with tools
+- [x] D · A reviewer's question answered with tools
 
 ### Step 4 – Routing
 - [ ] Fast model first, strong model when the rules flag it
@@ -297,21 +297,31 @@ When my C# knows exactly which lookup to make, C# makes it: no model, no tool. T
 model has to DECIDE what it needs (a reviewer's question). The model only asks; my code runs the method.
 
 **What I built:**
-- src/InvoiceDesk.Core – MasterData (suppliers, purchase orders) and InvoiceMatching: the supplier is
-  found by VKN / VAT number in OUR data, and the official name and country replace what the model read.
-  Purchase order checks: exists, same supplier, not fully invoiced, net not above the order.
+- src/InvoiceDesk.Core – MasterData (suppliers, purchase orders; bad orders throw) and InvoiceMatching:
+  the supplier is found by VKN / VAT number in OUR data, and the official name and country replace what
+  the model read. Purchase order checks: exists, same supplier, not fully invoiced, net not above the order.
+  An unknown VKN with a wrong check digit gets "probably a typo" in the reason.
 - labs/Step3.ToolLoop – the tool loop by hand (dotnet run -- hand): AIFunctionFactory turns C# methods
   into tools; the model answers with FunctionCallContent; my code runs the method and sends a
-  FunctionResultContent back. Then the same with UseFunctionInvocation (dotnet run), with a logger
-  inside it that shows every round trip.
+  FunctionResultContent back. Then the same with UseFunctionInvocation, with a logger inside it.
+- src/InvoiceDesk.Ai – ReviewAssistant: four read-only tools (find_invoice, invoices_needing_review,
+  find_purchase_order, find_supplier) over invoices already matched in C#. It takes an IChatClient,
+  so the caller owns the pipeline (loop limit, logging, model).
+- labs/Step3.Review – four reviewer questions, run with both models.
 
 **Numbers:**
-- 21 tests (7 new), 0 failed.
-- llama3.2, 3 questions: every one answered in 2 model calls. First version: one question made 3 calls
-  in one round (a duplicate, and a placeholder argument "VAT number of the supplier").
+- 21 tests, 0 failed.
 - My loop and UseFunctionInvocation: the same 3 answers, word for word.
 - Inside the middleware: 1st call with 2 messages (system + user), 2nd call with 4 (+ the model's
   request + the tool result). The response holds 3 messages: request, result, answer.
+- Review questions (golden set, 7 of 20 invoices need review):
+
+| Question                       | llama3.2                                    | qwen2.5:7b                              |
+|--------------------------------|---------------------------------------------|-----------------------------------------|
+| 1. Why was INV-2044 flagged?   | ✓ (one lookup)                              | ✓                                       |
+| 2. Nordic Paper, which and why | ✓ (list tool with filter), ~2 s             | ✓, ~13 s                                |
+| 3. Compare nets (chaining)     | ✗ invoice number used as an order number    | ✓ find_invoice → find_purchase_order    |
+| 4. Known supplier?             | ✗ invoice number used as a VAT number       | ✓ mentions the typo (fact from C#)      |
 
 **What I learned:**
 - Our own data is the truth, the PDF is a claim. Identify by ID, take the name from our data:
@@ -324,26 +334,37 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
 - The loop: ask → the model returns tool requests → MY code runs them → results go back as
   ChatRole.Tool messages (matched by CallId) → ask again. The model's own turn must go into the history.
 - A model can request several tools at once (parallel calls). Dependent calls (step 2 needs step 1's
-  result) are where small models fail: llama3.2 made up a placeholder argument, and never chained
-  find_purchase_order → find_supplier on its own.
+  result) are where small models fail.
 - A tool with an effect called with a made-up argument would be dangerous: tools that change things need
-  their arguments checked in C#, or shouldn't be tools at all. Mine only read.
+  their arguments checked in C#, or a person's approval. Mine only read.
 - A tool's answer is the model's next instruction. null says nothing; { found: false, problem: "…" }
-  tells it what went wrong. With "probably a typo" (proven by the VKN check digit in C#), the model
-  repeated the fact instead of inventing "Vergütungsnummer".
-- The tool's data is trustworthy; the model's prose around it isn't.
+  tells it what went wrong and what to do next.
+- The tool's data is trustworthy; the model's prose around it isn't ("Vergütungsnummer").
 - Tool names and descriptions are part of the prompt: changing them changed the model's behavior.
 - UseFunctionInvocation() is my loop as middleware. A layer added AFTER it sits inside the loop and
   sees every round trip (the step 1 order lesson again).
 - What the library adds (FunctionInvokingChatClient): MaximumIterationsPerRequest (default 40),
   MaximumConsecutiveErrorsPerRequest (3), IncludeDetailedErrors (false: a throwing tool sends a generic
-  error, so exception details don't leak to the model), AllowConcurrentInvocation (false),
-  TerminateOnUnknownCalls (false), no tools on the last round so the model must answer in text, and
-  ApprovalRequiredAIFunction: the call becomes a ToolApprovalRequestContent for a person to approve.
+  error, so exception details don't leak), AllowConcurrentInvocation (false), TerminateOnUnknownCalls
+  (false), no tools on the last round, and ApprovalRequiredAIFunction: the call becomes a
+  ToolApprovalRequestContent for a person to approve.
+- Models trust tool data completely: both repeated an impossible "-43.30" order. Validate data in C#,
+  before a tool returns it (MasterData now throws on a non-positive order).
+- Put facts C# can compute INTO the tool result ("probably a typo"): better than hoping the model chains.
+- Say where each value comes from. A warning inside a string ("as printed; NOT in our list") was read
+  past; separate fields (verifiedSupplier: null, supplierAsPrinted: "…") put it in the data's shape.
+- Chaining is a model capability: qwen2.5:7b chained find_invoice → find_purchase_order("PO-77");
+  llama3.2 passed the wrong kind of argument and believed "not found".
+- "Fake tool calls": after an instruction, llama3.2 knew what to call, but wrote the call as TEXT
+  ({"name": "find_invoice", …}) instead of a real tool call; the middleware took it as the final answer.
+  Calling tools in the right format is a capability too. Don't parse it out of text: pick a model that
+  does tools for tool tasks (step 4: routing).
 
 **Gotchas:**
 - The run before saving looked identical: check the output shape ({"found":…}) to know which code ran.
 - In a file with top-level statements, classes go at the END, after all the statements.
+- My own test data had a bug (an order of "net − 100" on a 56.70 invoice = -43.30). Generated data
+  needs the same checks as real data.
 
 **Answer without notes:**
 
@@ -351,11 +372,12 @@ model has to DECIDE what it needs (a reviewer's question). The model only asks; 
 My code. The model only writes a request: a tool name and arguments (FunctionCallContent). My code decides
 whether to run it, runs the C# method, and sends the result back (FunctionResultContent with the same
 CallId). The model never touches my database; it only sees what my tool returns. With
-UseFunctionInvocation the middleware does this for me, but it's still my code that runs.
+UseFunctionInvocation the middleware does this for me, but it's still my code that runs. And if a
+model writes a "call" as text instead, nothing runs at all.
 
 2. When should the model call a tool, and when should C# just do the lookup?
 If C# knows exactly which lookup to make (after extraction I have the VKN, so look it up), C# does it:
 exact, instant, free, no model. A tool is for when the model has to decide what it needs to answer a
-question ("why was INV-2048 flagged, and is its order used up?"). Tools that change something need
-their arguments checked in C#, or a person's approval (ApprovalRequiredAIFunction), because a model can
-make arguments up.
+question ("why was INV-2048 flagged, and is its order used up?"). Even then, every fact C# can compute
+goes into the tool result. Tools that change something need their arguments checked in C#, or a
+person's approval (ApprovalRequiredAIFunction), because a model can make arguments up.

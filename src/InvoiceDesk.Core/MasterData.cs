@@ -8,7 +8,13 @@ public sealed record PurchaseOrder(string Number, string SupplierVatId, decimal 
 public sealed class MasterData(IEnumerable<Supplier> suppliers, IEnumerable<PurchaseOrder> orders)
 {
     private readonly Dictionary<string, Supplier> _suppliers = suppliers.ToDictionary(s => Normalize(s.VatId));
-    private readonly Dictionary<string, PurchaseOrder> _orders = orders.ToDictionary(o => Normalize(o.Number));
+
+    // Bad data fails loudly HERE. A model repeats whatever a tool gives it ("-43.30", without blinking).
+    private readonly Dictionary<string, PurchaseOrder> _orders = orders
+        .Select(o => o.NetAmount > 0
+            ? o
+            : throw new ArgumentException($"Purchase order {o.Number} has a net amount of {o.NetAmount}; an order must be positive."))
+        .ToDictionary(o => Normalize(o.Number));
 
     public Supplier? FindSupplier(string vatId) => _suppliers.GetValueOrDefault(Normalize(vatId));
 

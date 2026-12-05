@@ -9,7 +9,7 @@ public static class InvoiceMatching
     {
         Supplier? supplier = data.FindSupplier(invoice.SupplierVatId);
         if (supplier is null)
-            return new MatchResult(invoice, new NeedsReview([$"Supplier {invoice.SupplierVatId} isn't in our supplier list."]));
+            return new MatchResult(invoice, new NeedsReview([UnknownSupplierReason(invoice.SupplierVatId)]));
 
         // Name and country come from OUR data, not from what the model read on the PDF
         Invoice trusted = invoice with { SupplierName = supplier.Name, SupplierCountry = supplier.Country };
@@ -38,5 +38,16 @@ public static class InvoiceMatching
         }
 
         return new MatchResult(trusted, reasons.Count == 0 ? new Valid() : new NeedsReview(reasons));
+    }
+
+    // C# can tell a typo from an unknown supplier. Put that fact in the reason; don't leave it for a model to find.
+    private static string UnknownSupplierReason(string vatId)
+    {
+        string id = MasterData.Normalize(vatId);
+        bool looksLikeVkn = id.Length == 10 && id.All(char.IsAsciiDigit);
+
+        return looksLikeVkn && !TurkishTax.IsValidVkn(id)
+            ? $"Supplier {vatId} isn't in our supplier list: it isn't a valid VKN (the check digit doesn't match), probably a typo."
+            : $"Supplier {vatId} isn't in our supplier list.";
     }
 }
