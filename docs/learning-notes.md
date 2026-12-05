@@ -1,3 +1,67 @@
+## InvoiceDesk – progress
+
+### Setup
+- [x] Repo on GitHub, .NET 11 SDK, global.json, net11.0
+- [x] Learning notes in docs/learning-notes.md
+
+### Step 0 – Tokens and embeddings
+- [x] Cosine similarity by hand, compared with TensorPrimitives
+- [x] Embeddings with IEmbeddingGenerator (nomic-embed-text)
+- [x] Similarity table, Turkish vs English
+- [x] Token counts per language (Microsoft.ML.Tokenizers)
+
+### Step 1 – Talk to a model
+- [x] Chat completion by hand (HttpClient, raw JSON)
+- [x] Temperature and prompt caching experiment
+- [x] IChatClient + streaming
+- [x] Own middleware: TimingChatClient, TokenBudgetChatClient (ChatClientBuilder)
+
+### Step 2 – Typed results
+- [x] Invoice record, rules, closed CheckResult, tests
+- [x] Turkish rules: KDV rates, tevkifat, VKN check digit
+- [x] Golden set generator: 20 PDFs + expected.json (QuestPDF)
+- [x] JSON by hand: 0/20 parsed
+- [x] Structured output: GetResponseAsync<T>, DTO, C# 15 union
+- [x] Prompt runs measured, llama3.2 vs qwen2.5:7b (93 % vs 100 %)
+
+### Step 3 – Tools
+- [x] A · Master data + matching in C# (code written: run tests, commit)
+- [ ] B · Tool loop by hand: the model asks, my code runs the lookup
+- [ ] C · UseFunctionInvocation replaces my loop; read its source
+- [ ] D · A reviewer's question answered with tools
+
+### Step 4 – Routing (after e-YDS, Dec 19)
+- [ ] Fast model first, strong model when the rules flag it
+- [ ] RoutingChatClient / FailoverChatClient
+- [ ] Vision model for scanned invoices (DataContent)
+
+### Step 5 – RAG: contract terms
+- [ ] Chunk, embed, search by hand
+- [ ] Vector store (VectorData) + DataIngestion pipeline
+- [ ] Multilingual embedding model for Turkish
+
+### Step 6 – Evaluation
+- [ ] Compare line items too
+- [ ] Microsoft.Extensions.AI.Evaluation + LLM-as-judge
+- [ ] Evals in GitHub Actions with a threshold
+
+### Step 7 – Agents
+- [ ] AIAgent with my tools (Agent Framework)
+- [ ] Workflow with a human approval step
+- [ ] State in PostgreSQL, survives a restart
+
+### Step 8 – MCP
+- [ ] MCP server (dotnet new mcpserver), read-only tools
+- [ ] Use it from Copilot or Claude
+
+### Step 9 – UI and running it
+- [ ] Blazor review page: approve / edit
+- [ ] Optional: AG-UI + Blazor AI components
+- [ ] Docker Compose: app + Ollama + PostgreSQL
+
+### Wrap-up
+- [ ] README with my numbers, short demo
+
 ## Step 0 – Tokens and embeddings
 
 **The idea in my words:**
@@ -225,3 +289,34 @@ causes: the model misread the PDF, or the supplier's invoice really is wrong. A 
 re-reading it tells them apart (qwen2.5:7b: 19/20): if it reads the same wrong total, it's the invoice.
 My numbers back this: across every run, no broken invoice was called Valid; misreads only sent good
 invoices to a person, the safe direction. A person decides, and the evals count how often it happens.
+
+## Step 3 – Tools
+
+**The idea in my words:**
+When my C# knows exactly which lookup to make, C# makes it: no model, no tool. Tools are for when the
+model has to DECIDE what it needs (a reviewer's question). The model only asks; my code runs the method.
+
+**What I built:**
+- src/InvoiceDesk.Core – MasterData (suppliers, purchase orders) and InvoiceMatching: the supplier is
+  found by VKN / VAT number in OUR data, and the official name and country replace what the model read.
+  Purchase order checks: exists, same supplier, not fully invoiced, net not above the order.
+
+**Numbers:**
+- 21 tests (7 new), 0 failed.
+
+**What I learned:**
+- Our own data is the truth, the PDF is a claim. Identify by ID, take the name from our data:
+  that fixes "A.Å.÷." where no prompt could.
+- The rules now run on the trusted invoice, so the Turkish rules switch on a fact (country from our
+  data), not on the model's guess.
+- Normalize IDs (spaces, dashes, case), but never guess: a VAT number without its country prefix
+  isn't matched. Guessing an ID is how money goes to the wrong supplier.
+
+**Gotchas:**
+- (none yet)
+
+**Answer without notes:**
+
+1. Who actually runs the tool?
+
+2. When should the model call a tool, and when should C# just do the lookup?
