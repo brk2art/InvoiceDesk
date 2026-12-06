@@ -32,8 +32,8 @@
 
 ### Step 4 – Routing
 - [x] Fast model first, strong model when the rules flag it
-- [ ] RoutingChatClient / FailoverChatClient
-- [ ] Vision model for scanned invoices (DataContent)
+- [x] RoutingChatClient / FailoverChatClient
+- [x] Vision model for scanned invoices (DataContent)
 
 ### Step 5 – RAG: contract terms
 - [ ] Chunk, embed, search by hand
@@ -388,18 +388,23 @@ person's approval (ApprovalRequiredAIFunction), because a model can make argumen
 Three ways to choose a model: a CASCADE (after the answer: cheap model first, escalate when a check
 fails), ROUTING (before the request, by a policy), FAILOVER (when a model errors). My rules make the
 cascade natural: a misread almost never adds up, so "passed every rule" is a cheap signal to stop.
-Routing picks by what I know before the request (here: does it use tools?), from my own measurements.
+Routing picks by what I know before the request (does it use tools? does the PDF have a text layer?),
+from my own measurements.
 
 **What I built:**
 - src/InvoiceDesk.Ai – ExtractionCascade: llama3.2 first, matched and checked in C#; qwen2.5:7b only
   when the rules aren't satisfied. One invoice at a time, or batched (all fast first, then strong),
   with IProgress<string> reports. "Both readings fail for the same reasons" = the invoice is wrong.
+- InvoiceExtractor.ExtractFromImageAsync: the scan as DataContent (image/png) next to the instructions;
+  same schema, same ToInvoice() conversion.
 - ExtractedInvoice.ToInvoice() decides what "absent" means (null, "", "-", "N/A" → null).
 - InvoiceRules: an invoice number with a space or colon needs review (a label read with the number).
+- InvoiceDesk.Samples also renders each invoice as a PNG at 110 dpi (a perfect scan, no text layer).
 - labs/Step4.Cascade – the cascade on the golden set: --batch, --only TR; prints the rules' reasons.
 - labs/Step4.Router – PolicyRouter (my own IChatClient that forwards to another), the same policy with
   RoutingChatClient.Create (MEAI 10.9+, [Experimental] MEAI001), and an --all-strong baseline.
   The router sits OUTSIDE the tool loop and picks a whole pipeline once per request.
+- labs/Step4.Scans – qwen2.5vl:3b reads the PNGs; --text runs the same model on PdfPig's text (control).
 
 **Numbers:**
 
@@ -409,10 +414,13 @@ Routing picks by what I know before the request (here: does it use tools?), from
 | qwen2.5:7b alone (step 2)                    | 19/20    | 100 %      | 20/20       | ≈ 17 min  |
 | Cascade one by one (before the empty-PO fix) | 14/20    | 259/260    | 16/20       | 24.7 min  |
 | Cascade batched                              | 20/20    | 279/280    | 14/20       | 14.0 min  |
+| qwen2.5vl:3b reading the PNG (scan)          | 15/20    | 271/280    | –           | median 23.5 s each |
+| qwen2.5vl:3b reading PdfPig's text (control) | 16/20    | 276/280    | –           | median 18.2 s each |
 
 - Routing, 4 mixed requests (2 with tools, 2 summaries): my router 78 s, RoutingChatClient 78 s,
   everything on qwen2.5:7b 53 s. Swaps: a summary took 15–17 s on llama3.2 (≈ 4–5 s warm); a tool
   question took 21–27 s after a swap vs 6 s without one.
+- qwen2.5vl:3b: 3.5 GB loaded, 57 % CPU / 43 % GPU → my GPU gives Ollama only ≈ 1.5 GB.
 
 **What I learned:**
 - Cascade time ≈ fast time + share escalated × (strong time + swap time). It only pays when the fast
@@ -442,6 +450,20 @@ Routing picks by what I know before the request (here: does it use tools?), from
   factual error ("VAT 25% of 4.50") needs an evaluation with a judge (step 6).
 - Instructions written for one case leak into others: "when found = false, say what the problem is"
   made the model call an empty, correct list "a problem".
+- An image is just another content type: DataContent next to TextContent in one ChatMessage.
+- Pixels become tokens: an A4 page at 288 dpi ≈ 10,000 image tokens, more than Ollama's 4096 context.
+  At 110 dpi ≈ 1,500. Image size is a budget decision.
+- Image vs text, same model: almost the same accuracy, DIFFERENT errors. Image: characters (repeated
+  digits merged: 1111111114 → 111111111; ı → i; 19 % → 20 %). Text: structure (the first invoice line
+  taken as the purchase order; "500 yaprak" taken as the quantity). Plain text loses the layout; the
+  image keeps it.
+- A model reads what it EXPECTS: 18 % printed, 20 % read (the usual Turkish rate). That erased the
+  exact mistake the KDV rule catches; the VAT-amount rule caught it anyway. Overlapping rules cover
+  each other's blind spots.
+- Master data made the character errors harmless: a misread VAT number isn't in the supplier list
+  (→ NeedsReview), and a misspelled name is replaced by ours.
+- Route by a fact about the input: no text layer (PdfPig reads nothing) → vision model; text layer →
+  the best text model. Idea for later: read text AND image and compare, since their errors differ.
 
 **Gotchas:**
 - A long batch that prints nothing looks hung: report progress (IProgress<T>).
@@ -452,6 +474,10 @@ Routing picks by what I know before the request (here: does it use tools?), from
   as narrowly as possible.
 - The conference slide showed SelectedChatClient; the current source returns IChatClient. Follow
   the code, not the slide.
+- CS0104 "ambiguous reference": two imported namespaces have a type with the same name. Check the
+  usings at the top first: Visual Studio can add one on its own (System.Reflection.Metadata.Document).
+- Ollama version numbers compare part by part: 0.40.2 is newer than 0.7.
+- My generated scans are perfect (straight, sharp, white): real scans will do worse. These are the best case.
 - On this machine single-request timings are noisy (heat, CPU/GPU split, swaps): compare whole runs.
 
 **Answer without notes:**
@@ -468,3 +494,9 @@ one by one, with a swap per invoice, was slower than the strong model alone (24.
 with one swap, it was faster and more accurate (14.0 min, 20/20). Live routing on my single GPU was
 slower than one resident model (78 vs 53 s), but it still chose the better model for summaries, because
 qwen2.5:7b drifted into Chinese.
+
+3. How do I read a scanned invoice, and what changes?
+PdfPig finds no text layer, so the page goes to a vision model as DataContent (image/png), with the same
+instructions, schema and C# conversion. The image size is a token budget (110 dpi ≈ 1,500 tokens).
+Accuracy was close to reading text, but the errors are different: characters (repeated digits, ı → i,
+18 % read as the expected 20 %) instead of layout. My master data and overlapping rules caught all of them.

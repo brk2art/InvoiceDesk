@@ -1,7 +1,8 @@
-﻿using System.Globalization;
-using InvoiceDesk.Core;
+﻿using InvoiceDesk.Core;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+using System.Globalization;
 
 namespace InvoiceDesk.Samples;
 
@@ -20,7 +21,7 @@ public static class InvoicePdf
         "Mal Hizmet Toplam Tutarı", "Hesaplanan KDV", "KDV Tevkifatı", "Ödenecek Tutar", "dd.MM.yyyy",
         CultureInfo.GetCultureInfo("tr-TR"));
 
-    public static void Save(Invoice invoice, bool turkish, string path)
+    public static void Save(Invoice invoice, bool turkish, string pathWithoutExtension)
     {
         Labels l = turkish ? Turkish : English;
 
@@ -29,7 +30,7 @@ public static class InvoicePdf
         string Date(DateOnly date) => date.ToString(l.DateFormat, l.Culture);
         string Rate(decimal rate) => turkish ? $"%{rate * 100:0.##}" : $"{rate * 100:0.##}%";
 
-        Document.Create(container =>
+        var document = Document.Create(container =>
         {
             container.Page(page =>
             {
@@ -87,6 +88,12 @@ public static class InvoicePdf
                     });
                 });
             });
-        }).GeneratePdf(path);
+        });
+
+        document.GeneratePdf($"{pathWithoutExtension}.pdf");
+
+        // The same page as an image, with no text layer: what a scanner produces (a perfect one).
+        // 110 dpi: a vision model turns pixels into tokens, and the default 288 dpi wouldn't fit Ollama's 4096-token context.
+        document.GenerateImages(_ => $"{pathWithoutExtension}.png", new ImageGenerationSettings { RasterDpi = 110 });
     }
 }

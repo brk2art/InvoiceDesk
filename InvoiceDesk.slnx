@@ -10,6 +10,7 @@
     <Project Path="labs/Step3.ToolLoop/Step3.ToolLoop.csproj" />
     <Project Path="labs/Step4.Cascade/Step4.Cascade.csproj" />
     <Project Path="labs/Step4.Router/Step4.Router.csproj" />
+    <Project Path="labs/Step4.Scans/Step4.Scans.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/InvoiceDesk.Ai/InvoiceDesk.Ai.csproj" />

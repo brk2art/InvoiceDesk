@@ -16,7 +16,7 @@ var json = new JsonSerializerOptions
 
 foreach (GoldenCase golden in SampleData.Create())
 {
-    InvoicePdf.Save(golden.Invoice, golden.Language == "tr", Path.Combine(folder, $"{golden.Id}.pdf"));
+    InvoicePdf.Save(golden.Invoice, golden.Language == "tr", Path.Combine(folder, golden.Id));
     File.WriteAllText(Path.Combine(folder, $"{golden.Id}.expected.json"), JsonSerializer.Serialize(golden, json));
 
     Console.WriteLine($"{golden.Id}  {golden.Language}  {golden.ExpectedVerdict,-12} {golden.Mistake}");

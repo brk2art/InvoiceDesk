@@ -27,16 +27,35 @@ public sealed class InvoiceExtractor(IChatClient client)
         KDV Tevkifatı = Withholding. Ödenecek Tutar = Total (the amount to pay).
         """;
 
+    // A PDF with a text layer: PdfPig already read the text, the model only structures it
     public async Task<Extraction> ExtractAsync(string invoiceText, CancellationToken cancellationToken = default)
     {
-        // MEAI builds a JSON schema from ExtractedInvoice and sends it with the request
         ChatResponse<ExtractedInvoice> response = await client.GetResponseAsync<ExtractedInvoice>(
             $"{Instructions}\n\n{invoiceText}",
             new ChatOptions { Temperature = 0 },
             cancellationToken: cancellationToken);
 
+        return ToExtraction(response);
+    }
+
+    // A scan: no text layer, so the model reads the pixels. Same instructions, same schema, same conversion.
+    public async Task<Extraction> ExtractFromImageAsync(
+        byte[] image, string mediaType = "image/png", CancellationToken cancellationToken = default)
+    {
+        ChatMessage message = new(ChatRole.User, [new TextContent(Instructions), new DataContent(image, mediaType)]);
+
+        ChatResponse<ExtractedInvoice> response = await client.GetResponseAsync<ExtractedInvoice>(
+            [message],
+            new ChatOptions { Temperature = 0 },
+            cancellationToken: cancellationToken);
+
+        return ToExtraction(response);
+    }
+
+    private static Extraction ToExtraction(ChatResponse<ExtractedInvoice> response)
+    {
         if (response.TryGetResult(out ExtractedInvoice? extracted))
-            return extracted.ToInvoice();   // C# converts: dates, the withholding sign
+            return extracted.ToInvoice();   // C# converts: dates, the withholding sign, "absent"
 
         string start = response.Text.Length > 100 ? response.Text[..100] : response.Text;
         return new ExtractionFailed($"The answer didn't fit the schema: {start}");
