@@ -386,10 +386,10 @@ person's approval (ApprovalRequiredAIFunction), because a model can make argumen
 
 **The idea in my words:**
 Three ways to choose a model: a CASCADE (after the answer: cheap model first, escalate when a check
-fails), ROUTING (before the request, by a policy), FAILOVER (when a model errors). My rules make the
-cascade natural: a misread almost never adds up, so "passed every rule" is a cheap signal to stop.
+fails), ROUTING (before the request, by a policy), FAILOVER (when the call itself fails). My rules make
+the cascade natural: a misread almost never adds up, so "passed every rule" is a cheap signal to stop.
 Routing picks by what I know before the request (does it use tools? does the PDF have a text layer?),
-from my own measurements.
+from my own measurements. Failover keeps the app answering when a model is down or too slow.
 
 **What I built:**
 - src/InvoiceDesk.Ai – ExtractionCascade: llama3.2 first, matched and checked in C#; qwen2.5:7b only
@@ -405,6 +405,8 @@ from my own measurements.
   RoutingChatClient.Create (MEAI 10.9+, [Experimental] MEAI001), and an --all-strong baseline.
   The router sits OUTSIDE the tool loop and picks a whole pipeline once per request.
 - labs/Step4.Scans – qwen2.5vl:3b reads the PNGs; --text runs the same model on PdfPig's text (control).
+- labs/Step4.Failover – FirstThatWorks (my own) and OrderedFailoverChatClient, with a logging layer
+  around each client; two outages: primary down (port 11999), primary too slow (3-second timeout).
 
 **Numbers:**
 
@@ -421,6 +423,8 @@ from my own measurements.
   everything on qwen2.5:7b 53 s. Swaps: a summary took 15–17 s on llama3.2 (≈ 4–5 s warm); a tool
   question took 21–27 s after a swap vs 6 s without one.
 - qwen2.5vl:3b: 3.5 GB loaded, 57 % CPU / 43 % GPU → my GPU gives Ollama only ≈ 1.5 GB.
+- Failover (both modes the same): primary down → HttpRequestException after 4.3 s; primary slow →
+  TaskCanceledException after 3.0 s (my timeout); the backup's answer arrived after 9–18 s in total.
 
 **What I learned:**
 - Cascade time ≈ fast time + share escalated × (strong time + swap time). It only pays when the fast
@@ -464,6 +468,19 @@ from my own measurements.
   (→ NeedsReview), and a misspelled name is replaced by ours.
 - Route by a fact about the input: no text layer (PdfPig reads nothing) → vision model; text layer →
   the best text model. Idea for later: read text AND image and compare, since their errors differ.
+- Failover switches when the CALL fails, not the answer. A cancellation by the caller is not a failure
+  (they asked to stop); a timeout is (HttpClient throws while the caller's token is still live).
+- Detecting a failure costs time: "connection refused" on localhost took 4.3 s on Windows (::1 and
+  127.0.0.1, with retries). Fail fast: 127.0.0.1, or SocketsHttpHandler.ConnectTimeout.
+- The timeout is a trade-off: 3 s would send EVERY qwen2.5:7b request to the backup (it needs 20–40 s);
+  too long keeps users waiting. Set it from measured latency (P95 + a margin).
+- With failover alone, every request pays the detection time while the primary is down. A circuit
+  breaker (Microsoft.Extensions.Http.Resilience / Polly) skips a known-dead primary for a while.
+- Failover wraps whole pipelines, outside the tool loop: a retry inside it could run a tool twice.
+- Log every failed attempt (a silent failover hides an outage), and evaluate the backup model too:
+  its answers are different.
+- In streaming, failover is only safe before the first piece of text reaches the caller (the library
+  tracks OutputCommitted); after that, switching would mix two answers.
 
 **Gotchas:**
 - A long batch that prints nothing looks hung: report progress (IProgress<T>).
@@ -478,6 +495,10 @@ from my own measurements.
   usings at the top first: Visual Studio can add one on its own (System.Reflection.Metadata.Document).
 - Ollama version numbers compare part by part: 0.40.2 is newer than 0.7.
 - My generated scans are perfect (straight, sharp, white): real scans will do worse. These are the best case.
+- OrderedFailoverChatClient is sealed: to be told about each failed attempt, derive from
+  FailoverChatClient and override OnRoutingUpdateAsync (it gets a FailoverChatClientAttempt).
+- An exception filter (catch … when) leaves the exception untouched when false: original stack trace.
+- Read an IEnumerable<ChatMessage> into a list ONCE if I may send it twice: it can be lazy.
 - On this machine single-request timings are noisy (heat, CPU/GPU split, swaps): compare whole runs.
 
 **Answer without notes:**
@@ -500,3 +521,9 @@ PdfPig finds no text layer, so the page goes to a vision model as DataContent (i
 instructions, schema and C# conversion. The image size is a token budget (110 dpi ≈ 1,500 tokens).
 Accuracy was close to reading text, but the errors are different: characters (repeated digits, ı → i,
 18 % read as the expected 20 %) instead of layout. My master data and overlapping rules caught all of them.
+
+4. What does failover protect against, and what does it cost?
+A model that is down, erroring or too slow: the next client in the list answers instead. It costs the
+time to detect the failure (4.3 s for "refused" on Windows, or the full timeout) on every request while
+the primary is down, so it needs a circuit breaker; a timeout set from measured latency, not a guess;
+logging of every switch; and evals of the backup model, because its answers differ.
