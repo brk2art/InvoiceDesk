@@ -36,7 +36,7 @@
 - [x] Vision model for scanned invoices (DataContent)
 
 ### Step 5 – RAG: contract terms
-- [ ] Chunk, embed, search by hand
+- [x] Chunk, embed, search by hand
 - [ ] Vector store (VectorData) + DataIngestion pipeline
 - [ ] Multilingual embedding model for Turkish
 
@@ -527,3 +527,42 @@ A model that is down, erroring or too slow: the next client in the list answers 
 time to detect the failure (4.3 s for "refused" on Windows, or the full timeout) on every request while
 the primary is down, so it needs a circuit breaker; a timeout set from measured latency, not a guess;
 logging of every switch; and evals of the backup model, because its answers differ.
+
+## Step 5 — RAG: searching our own documents
+
+**Idea:** no model knows our contracts. Ingest once: split into chunks → embed → keep the vectors. Ask: embed the question → rank chunks by cosine → give the top few to the model. Measure the **search on its own** first: if retrieval misses, no model can fix the answer.
+
+### Part A — retrieval by hand
+
+**What I built**
+- `contracts/`: 4 contracts with 7 numbered clauses each (Delta, Nordic in English; Anka, Başkent in Turkish). Planted: all 4 have similar payment clauses; Başkent requires 45 days ("shorter terms are not accepted").
+- `labs/Step5.Retrieval`: one chunk per clause, ID `{contract}#{clause}` (→ citations later). All 28 chunks embedded in one `GenerateAsync` call. 10 questions with a known right clause: EN→EN ×5, TR→TR ×3, EN→TR ×2. Prints rank, top 3, hit@1, hit@3.
+- Flags: `--title` (contract title in every chunk), `--prefix` (nomic's `search_query:` / `search_document:`).
+
+**Numbers (nomic-embed-text)**
+
+| Run | hit@1 | hit@3 | EN→EN | TR→TR | EN→TR |
+|---|---|---|---|---|---|
+| plain | 5/10 | 8/10 | 3/5 | 2/3 | 0/2 |
+| --title | 7/10 | 9/10 | 5/5 | 2/3 | 0/2 |
+| --title --prefix | 8/10 | 9/10 | 5/5 | 3/3 | 0/2 |
+
+**Learned**
+- Plain chunks: the embedding captures *what kind* of clause, not *whose*. "Payment terms with Delta" → Delta's Parties clause first (it has the name), the real payment clause 0.60 vs Nordic's payment clause 0.59. Nordic termination question → Delta's termination clause won.
+- A contextual chunk header (the title) fixed it: right clause 0.60 → 0.83, top 3 all from the right contract. Chunks lose their context when cut; put it back.
+- Prefixes: small gain (Başkent delivery rank 3 → 1). Question and answer don't look alike ("how much notice?" vs "terminate with 60 days' notice"); the prefix tells the model which side a text is on.
+- Cross-language: EN→TR never ranked first. The name pulled to Başkent's Parties clause; the meaning ("late delivery penalty") pulled to the English clauses of other suppliers — right clause at rank 14–28 of 28.
+- A miss is silent: the model would get Nordic's penalty (2%/day, max 10%) and confidently state it for Başkent (1%/day, max 5%).
+- Scores are not absolute: 0.73 was a wrong top hit in one run, 0.67 a right one in another. No fixed "relevant above 0.7" threshold. Ranks are often decided by 0.01.
+
+**Gotchas**
+- `lines.Append("## end")`: a sentinel heading so the last clause gets saved.
+- `.Select((chunk, j) => …)` lines chunk j up with vector j. Filtering or reordering *before* that Select would silently mismatch them.
+- Prefixes belong to one model. Another model's markers are just noise (or worse) for a different model.
+
+**Answers**
+1. *Why chunk at all?* One text = one vector. A whole contract averages 7 topics into one point: the question finds the document but not the clause. Chunks also keep the prompt small, and a chunk ID is a citation.
+2. *Chunk too big / too small?* Too big: the vector blurs several topics, more tokens per question, embedding models truncate long input. Too small: "30 days" without "payment" or the supplier means nothing. Follow the document's own structure (clauses) and add back the context the cut removed (title).
+3. *What happens when retrieval misses?* The model answers from what it got: the wrong clause, stated confidently. Generation can't repair retrieval. So: measure retrieval separately (hit@k), cite the chunk ID, and let C# check the source belongs to the right supplier.
+4. *Why hit@1 and hit@3?* hit@1 matters if you pass one chunk, hit@3 if you pass three. The gap between them says whether a reranker would help.
+5. *What do the titles change besides ranking?* A wrong chunk now says whose clause it is, so the model (or C#) can notice "this is Nordic's, not Başkent's".
