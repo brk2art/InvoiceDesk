@@ -36,9 +36,10 @@
 - [x] Vision model for scanned invoices (DataContent)
 
 ### Step 5 – RAG: contract terms
-- [x] Chunk, embed, search by hand
-- [ ] Vector store (VectorData) + DataIngestion pipeline
-- [ ] Multilingual embedding model for Turkish
+- [x] A: chunk, embed, rank by hand (nomic hit@1 5 → 7 → 8 /10; EN→TR 0/2)
+- [x] B: multilingual model + filter (bge-m3 9/10, hit@3 10/10; filter keeps other suppliers out)
+- [ ] C: contract terms vs invoices (model reads the clause, C# decides)
+- [ ] D: VectorData + DataIngestion
 
 ### Step 6 – Evaluation
 - [ ] Compare line items too
@@ -536,8 +537,8 @@ logging of every switch; and evals of the backup model, because its answers diff
 
 **What I built**
 - `contracts/`: 4 contracts with 7 numbered clauses each (Delta, Nordic in English; Anka, Başkent in Turkish). Planted: all 4 have similar payment clauses; Başkent requires 45 days ("shorter terms are not accepted").
-- `labs/Step5.Retrieval`: one chunk per clause, ID `{contract}#{clause}` (→ citations later). All 28 chunks embedded in one `GenerateAsync` call. 10 questions with a known right clause: EN→EN ×5, TR→TR ×3, EN→TR ×2. Prints rank, top 3, hit@1, hit@3.
-- Flags: `--title` (contract title in every chunk), `--prefix` (nomic's `search_query:` / `search_document:`).
+- `labs/Step5.Retrieval`: one chunk per clause, ID `{contract}#{clause}` (→ citations). All 28 chunks embedded in one `GenerateAsync` call. 10 questions with a known right clause: EN→EN ×5, TR→TR ×3, EN→TR ×2. Prints rank, top 3, hit@1, hit@3.
+- Flags: `--title` (contract title in every chunk), `--prefix` (the model's own markers).
 
 **Numbers (nomic-embed-text)**
 
@@ -548,21 +549,49 @@ logging of every switch; and evals of the backup model, because its answers diff
 | --title --prefix | 8/10 | 9/10 | 5/5 | 3/3 | 0/2 |
 
 **Learned**
-- Plain chunks: the embedding captures *what kind* of clause, not *whose*. "Payment terms with Delta" → Delta's Parties clause first (it has the name), the real payment clause 0.60 vs Nordic's payment clause 0.59. Nordic termination question → Delta's termination clause won.
-- A contextual chunk header (the title) fixed it: right clause 0.60 → 0.83, top 3 all from the right contract. Chunks lose their context when cut; put it back.
-- Prefixes: small gain (Başkent delivery rank 3 → 1). Question and answer don't look alike ("how much notice?" vs "terminate with 60 days' notice"); the prefix tells the model which side a text is on.
-- Cross-language: EN→TR never ranked first. The name pulled to Başkent's Parties clause; the meaning ("late delivery penalty") pulled to the English clauses of other suppliers — right clause at rank 14–28 of 28.
-- A miss is silent: the model would get Nordic's penalty (2%/day, max 10%) and confidently state it for Başkent (1%/day, max 5%).
-- Scores are not absolute: 0.73 was a wrong top hit in one run, 0.67 a right one in another. No fixed "relevant above 0.7" threshold. Ranks are often decided by 0.01.
+- Plain chunks: the embedding captures *what kind* of clause, not *whose*. "Payment terms with Delta" → Delta's Parties clause first (it has the name); the real payment clause 0.60 vs Nordic's 0.59. Nordic termination → Delta's termination clause won.
+- A contextual chunk header (the title) fixed it: right clause 0.60 → 0.83, top 3 all from the right contract. Cutting removes context; put it back.
+- Prefixes: small gain (Başkent delivery rank 3 → 1). A question and its answer don't look alike; the marker tells the model which side a text is on.
+- Cross-language: EN→TR never first. The name pulled to Başkent's Parties clause; the meaning ("late delivery penalty") pulled to other suppliers' English clauses: right clause at rank 14–28 of 28.
+- A miss is silent: the model would get Nordic's penalty (2%/day, max 10%) and state it for Başkent (1%/day, max 5%).
+- Scores are not absolute: 0.73 was a wrong top hit, 0.67 a right one. No fixed "relevant above 0.7". Ranks are often decided by 0.01.
+
+### Part B — a multilingual model, and filtering by contract
+
+**What I built**
+- Same lab, plus: markers chosen per model (nomic: `search_query:`/`search_document:`; qwen3-embedding: `Instruct: …\nQuery:` on questions only; bge-m3: none), `--filter` (rank only the chunks of the contract we already know), dimensions and ingest time printed.
+
+**Numbers**
+
+| Run | hit@1 | hit@3 | EN→EN | TR→TR | EN→TR |
+|---|---|---|---|---|---|
+| nomic + title + prefix | 8/10 | 9/10 | 5/5 | 3/3 | 0/2 |
+| bge-m3 + title | 9/10 | 10/10 | 5/5 | 3/3 | 1/2 |
+| qwen3-embedding:0.6b + title | 8/10 | 10/10 | 4/5 | 3/3 | 1/2 |
+| qwen3-embedding + instruction | 8/10 | 9/10 | 4/5 | 3/3 | 1/2 |
+| nomic + title + prefix + filter | 8/10 | 9/10 | 5/5 | 3/3 | 0/2 |
+| bge-m3 + title + filter | 9/10 | 10/10 | 5/5 | 3/3 | 1/2 |
+
+bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 dims. Ingest 4–6 s warm; 9.9 s with a cold model load.
+
+**Learned**
+- Multilingual models fixed the penalty question: rank 14 → 1 ("late delivery penalty" ≈ "Gecikme cezası" at last).
+- Remaining miss: Başkent payment at rank 2 — the delivery clause ("3 iş günü içinde") also says "within N days". Only hit@3 is safe → pass 3 clauses.
+- Scores live on different scales per model (bge-m3 tops 0.66–0.78, nomic 0.79–0.86). Compare ranks and margins, never raw scores across models. bge-m3 separates better (0.78 vs 0.65 where nomic had 0.77 vs 0.76).
+- qwen3's instruction: no visible gain, one question got worse. Its claimed 1–5% is below what 10 questions can show (1 question = 10 points). Small eval sets detect big effects only.
+- Filter + nomic: no change — the misses were language misses, not supplier misses. Inside Başkent's 7 clauses the penalty clause was last (7/7). A filter can't give a model a language.
+- Filter + bge-m3: same hit@k, but Nordic's penalty clause left the top 3. hit@k doesn't measure what *else* reaches the model; the filter guarantees no other supplier's clause does.
+- Decision: bge-m3 + title + filter by contract, top 3 to the model.
 
 **Gotchas**
-- `lines.Append("## end")`: a sentinel heading so the last clause gets saved.
-- `.Select((chunk, j) => …)` lines chunk j up with vector j. Filtering or reordering *before* that Select would silently mismatch them.
-- Prefixes belong to one model. Another model's markers are just noise (or worse) for a different model.
+- `lines.Append("## end")`: a sentinel heading so the last clause is saved.
+- `.Select((chunk, j) => …)` lines chunk j up with vector j: filter only *after* that Select.
+- Markers belong to one model; another model's markers are noise for a different one.
+- A cold model load hides in the first timing.
 
 **Answers**
 1. *Why chunk at all?* One text = one vector. A whole contract averages 7 topics into one point: the question finds the document but not the clause. Chunks also keep the prompt small, and a chunk ID is a citation.
-2. *Chunk too big / too small?* Too big: the vector blurs several topics, more tokens per question, embedding models truncate long input. Too small: "30 days" without "payment" or the supplier means nothing. Follow the document's own structure (clauses) and add back the context the cut removed (title).
-3. *What happens when retrieval misses?* The model answers from what it got: the wrong clause, stated confidently. Generation can't repair retrieval. So: measure retrieval separately (hit@k), cite the chunk ID, and let C# check the source belongs to the right supplier.
-4. *Why hit@1 and hit@3?* hit@1 matters if you pass one chunk, hit@3 if you pass three. The gap between them says whether a reranker would help.
-5. *What do the titles change besides ranking?* A wrong chunk now says whose clause it is, so the model (or C#) can notice "this is Nordic's, not Başkent's".
+2. *Chunk too big / too small?* Too big: the vector blurs topics, more tokens per question, long input gets truncated. Too small: "30 days" without "payment" or the supplier means nothing. Follow the document's structure and add back the context the cut removed (title).
+3. *What happens when retrieval misses?* The model answers from what it got — the wrong clause, stated confidently. Generation can't repair retrieval: measure retrieval on its own, cite the chunk ID, let C# check the source.
+4. *Why hit@1 and hit@3?* hit@1 matters if you pass one chunk, hit@3 if you pass three; the gap says whether a reranker would help.
+5. *What do titles change besides
