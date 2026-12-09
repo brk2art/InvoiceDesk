@@ -17,7 +17,7 @@ if (args.Contains("--compare"))
 {
     string[] files = [.. args.SkipWhile(a => a != "--compare").Skip(1).Take(2)];
     Compare(Load(files[0]), Load(files[1]));
-    return;
+    return 0;
 }
 
 string model = args.SkipWhile(a => a != "--model").Skip(1).FirstOrDefault() ?? "llama3.2";
@@ -74,6 +74,27 @@ File.WriteAllText(file, JsonSerializer.Serialize(report, new JsonSerializerOptio
 
 Summary(report);
 Console.WriteLine($"\nsaved {file}");
+
+// Gate: exit code 1 makes the CI job fail
+int minVerdicts = int.Parse(args.SkipWhile(a => a != "--min-verdicts").Skip(1).FirstOrDefault() ?? "0");
+int minFields = int.Parse(args.SkipWhile(a => a != "--min-fields").Skip(1).FirstOrDefault() ?? "0");
+
+int verdictsRight = results.Count(c => c.Verdict == c.Expected);
+int fieldsRight = results.Sum(c => c.Verdict == "Failed" ? 0 : FieldsPerInvoice - c.Wrong.Count);
+List<string> wronglyValid = [.. results.Where(c => c.Verdict == "Valid" && c.Expected != "Valid").Select(c => c.Id)];
+
+List<string> failures = [];
+if (wronglyValid.Count > 0) failures.Add($"broken invoice(s) called Valid: {string.Join(", ", wronglyValid)}");
+if (verdictsRight < minVerdicts) failures.Add($"verdicts {verdictsRight} < {minVerdicts}");
+if (fieldsRight < minFields) failures.Add($"fields {fieldsRight} < {minFields}");
+
+if (failures.Count > 0)
+{
+    Console.WriteLine($"\nGATE FAILED: {string.Join(" · ", failures)}");
+    return 1;
+}
+Console.WriteLine($"\nGATE PASSED (verdicts ≥ {minVerdicts}, fields ≥ {minFields}, no broken invoice called Valid)");
+return 0;
 
 // ---------------------------------------------------------------------------------------------
 
