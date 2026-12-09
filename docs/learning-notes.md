@@ -39,12 +39,12 @@
 - [x] A: chunk, embed, rank by hand (nomic hit@1 5 → 7 → 8 /10; EN→TR 0/2)
 - [x] B: multilingual model + filter (bge-m3 9/10, hit@3 10/10; filter keeps other suppliers out)
 - [x] C: contract terms vs invoices (model reads the clause, C# decides)
-- [ ] D: VectorData + DataIngestion
+- [x] D: VectorData + DataIngestion
 
 ### Step 6 – Evaluation
-- [ ] Compare line items too
-- [ ] Microsoft.Extensions.AI.Evaluation + LLM-as-judge
-- [ ] Evals in GitHub Actions with a threshold
+- [x] Compare line items too
+- [x] Microsoft.Extensions.AI.Evaluation + LLM-as-judge
+- [x] Evals in GitHub Actions with a threshold
 
 ### Step 7 – Agents
 - [ ] AIAgent with my tools (Agent Framework)
@@ -655,3 +655,14 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - The C# check is brittle: "%1" (Turkish style) failed the "1%" check.
 - The planted case: the model correctly said "no information about Başkent" (thanks to the title in each chunk), but the judge scored that correct refusal 1/5.
 - A judge score is a model's opinion, not truth. Exact facts → C#. Meaning → judge. Always read a few cases yourself.
+
+### Part C — the eval as a CI gate
+**What I built:** `--min-verdicts`, `--min-fields` and a zero-tolerance rule (no broken invoice called Valid) → exit code 1 fails the job. `.github/workflows/evals.yml`: rules tests first, then Ollama + llama3.2 on GitHub's CPU, generate samples, run the gate, upload the report.
+
+**Numbers:** local pass (exit 0) and forced fail (exit 1). GitHub: passed, 10/20, 253/280, ~25 s per invoice on CPU (~8.5 min total), no GPU and no cost.
+
+**Learned**
+- The bar sits below the noise (measured ±1 verdict), or the gate fails by chance.
+- The hardest rule is the one with zero tolerance: never call a broken invoice Valid.
+- Same total, different cases: compare per case, not only totals.
+- "A.Å.÷." only on Windows; on Linux the names are clean → an environment problem, not the model.
