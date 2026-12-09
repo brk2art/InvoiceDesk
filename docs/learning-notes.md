@@ -47,7 +47,7 @@
 - [x] Evals in GitHub Actions with a threshold
 
 ### Step 7 – Agents
-- [ ] AIAgent with my tools (Agent Framework)
+- [x] AIAgent with my tools (Agent Framework)
 - [ ] Workflow with a human approval step
 - [ ] State in PostgreSQL, survives a restart
 
@@ -666,3 +666,28 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - The hardest rule is the one with zero tolerance: never call a broken invoice Valid.
 - Same total, different cases: compare per case, not only totals.
 - "A.Å.÷." only on Windows; on Linux the names are clean → an environment problem, not the model.
+
+## Step 7 — Agent Framework
+
+### Part A — a workflow with human approval
+**What I built:** `labs/Step7.Workflow`. Extract (AI) → Check (C# rules) → HumanApproval (`RequestPort`, pauses) → Decide. Messages between steps are C# records. Valid/Rejected end at Check; only NeedsReview asks a person.
+
+**Numbers:** 01-DE approved automatically; 04-DE (wrong total) and 15-TR (18% KDV + PO misread) paused for a person.
+
+**Learned**
+- "C# decides, the model helps, the person approves" is now a graph, not just a rule.
+- Only one step is AI; the workflow is plain C# with typed messages.
+- `RequestPort` = the workflow pauses and emits `RequestInfoEvent`; my answer goes back with `SendResponseAsync`.
+- The outcome records who decided (rules vs person): that's an audit trail.
+
+### Part B — pause today, approve tomorrow (checkpoints)
+**What I built:** `labs/Step7.Checkpoint`. `start` runs until HumanApproval, saves a checkpoint (`FileSystemJsonCheckpointStore`, one session per invoice) and exits. `answer` is a new process: `ResumeStreamingAsync` rebuilds the same workflow, the open `RequestInfoEvent` comes back, I answer, the outcome is yielded.
+
+**Numbers:** 04-DE approved and 15-TR sent back, each across two processes. The second process runs no AI.
+
+**Learned**
+- A checkpoint saves where the workflow is, including open questions.
+- Both processes must build the same workflow (same structure and executor IDs).
+- `blockOnPendingRequest: false` = stop at the question instead of waiting.
+- `TryGetDataAs` reads the request's data from the event: the executor doesn't need to print anything.
+- Checkpoint files are private data (they contain invoice content): keep them out of git.
