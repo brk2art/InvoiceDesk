@@ -644,3 +644,14 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - With 20 cases, 1 case = 5 points. To see small effects, you need more cases or more runs.
 - The per-field count shows where to work: PurchaseOrder fails most (the model copies a table header).
 - The flip went the safe way: a misread total → the rules caught it → NeedsReview.
+
+### Part B — an AI judge (Microsoft.Extensions.AI.Evaluation)
+**What I built:** `labs/Step6.Judge`. 6 contract questions + 1 planted (searched in the wrong contract). llama3.2 answers from the top 3 clauses; qwen2.5:7b judges with `GroundednessEvaluator` and `EquivalenceEvaluator` (1–5); plus a plain C# key-fact check.
+
+**Numbers:** real answers grounded 5/5, equivalent 3–5. Planted: grounded 1/5, equivalent 1/5.
+
+**Learned**
+- The judge is lenient: an answer missing the 5% cap still got 4/5; the C# key check caught it.
+- The C# check is brittle: "%1" (Turkish style) failed the "1%" check.
+- The planted case: the model correctly said "no information about Başkent" (thanks to the title in each chunk), but the judge scored that correct refusal 1/5.
+- A judge score is a model's opinion, not truth. Exact facts → C#. Meaning → judge. Always read a few cases yourself.
