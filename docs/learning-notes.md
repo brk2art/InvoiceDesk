@@ -595,3 +595,15 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 3. *What happens when retrieval misses?* The model answers from what it got — the wrong clause, stated confidently. Generation can't repair retrieval: measure retrieval on its own, cite the chunk ID, let C# check the source.
 4. *Why hit@1 and hit@3?* hit@1 matters if you pass one chunk, hit@3 if you pass three; the gap says whether a reranker would help.
 5. *What do titles change besides
+
+### Part C — contract terms vs invoices
+
+**What I built:** `labs/Step5.ContractCheck`. C# picks the contract (VAT ID → master data), search picks 3 clauses (bge-m3 + filter), the model returns days + clause ID + exact quote, C# checks the quote against the clause, then compares with the invoice. Unknown → review, never ok.
+
+**Numbers:** 7/7 with qwen2.5:7b, llama3.2 (5× faster) and top 1. Başkent (30 days vs 45) → review, with the Turkish clause quoted.
+
+**Learned**
+- First run 3/7: both models wrote `[delta-freight#4]` with brackets. The check failed safely (all review, none ok). The model copies, C# cleans up.
+- The 3 ✓ of the first run were luck: right verdict, wrong reason. Always print the why.
+- A grounding check proves the quote is real, not that it's the right clause.
+- Reading one clause is easy: the small model was enough.
