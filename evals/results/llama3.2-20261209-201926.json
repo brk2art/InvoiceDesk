@@ -1,0 +1,184 @@
+{
+  "Model": "llama3.2",
+  "At": "2026-12-09T20:19:26.7232854+03:00",
+  "Results": [
+    {
+      "Id": "01-DE",
+      "Expected": "Valid",
+      "Verdict": "Valid",
+      "Wrong": [],
+      "Seconds": 18.7
+    },
+    {
+      "Id": "02-NL",
+      "Expected": "Valid",
+      "Verdict": "Valid",
+      "Wrong": [],
+      "Seconds": 4
+    },
+    {
+      "Id": "03-SE",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "VatId 556677889901 (truth SE556677889901)"
+      ],
+      "Seconds": 5
+    },
+    {
+      "Id": "04-DE",
+      "Expected": "NeedsReview",
+      "Verdict": "NeedsReview",
+      "Wrong": [],
+      "Seconds": 5.5
+    },
+    {
+      "Id": "05-NL",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [],
+      "Seconds": 4.1
+    },
+    {
+      "Id": "06-SE",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Number Invoice No: INV-2046 (truth INV-2046)"
+      ],
+      "Seconds": 6
+    },
+    {
+      "Id": "07-DE",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Lines 1 (truth 2)"
+      ],
+      "Seconds": 4.5
+    },
+    {
+      "Id": "08-NL",
+      "Expected": "NeedsReview",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "VatRate 21 (truth 0.21)"
+      ],
+      "Seconds": 4.1
+    },
+    {
+      "Id": "09-SE",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [],
+      "Seconds": 4.2
+    },
+    {
+      "Id": "10-DE",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Net 2 (truth 2940.00)",
+        "Total 3 (truth 3498.60)"
+      ],
+      "Seconds": 4.1
+    },
+    {
+      "Id": "11-NL",
+      "Expected": "NeedsReview",
+      "Verdict": "NeedsReview",
+      "Wrong": [],
+      "Seconds": 4.1
+    },
+    {
+      "Id": "12-SE",
+      "Expected": "Valid",
+      "Verdict": "Valid",
+      "Wrong": [],
+      "Seconds": 4.4
+    },
+    {
+      "Id": "13-TR",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "PurchaseOrder Mal / Hizmet Miktar Birim Fiyat Tutar (truth )",
+        "Withholding 12.90 (truth 0.00)"
+      ],
+      "Seconds": 4.9
+    },
+    {
+      "Id": "14-TR",
+      "Expected": "Valid",
+      "Verdict": "Valid",
+      "Wrong": [
+        "Supplier Ege G\u00FCvenlik Hizmetleri A.\u00C5.\u00F7. (truth Ege G\u00FCvenlik Hizmetleri A.\u015E.)"
+      ],
+      "Seconds": 4.5
+    },
+    {
+      "Id": "15-TR",
+      "Expected": "NeedsReview",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Supplier Anka Temizlik Ltd. \u00C7ti. (truth Anka Temizlik Ltd. \u015Eti.)",
+        "PurchaseOrder Mal / Hizmet Miktar Birim Fiyat Tutar (truth )",
+        "Net 185.000 (truth 185000.00)",
+        "Vat 33.300 (truth 33300.00)",
+        "Withholding 16.650 (truth 16650.00)",
+        "Total 201.650 (truth 201650.00)"
+      ],
+      "Seconds": 5.6
+    },
+    {
+      "Id": "16-TR",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Supplier Ba\u015Fkent K\u0131rtasiye A.\u00C5.\u00F7. (truth Ba\u015Fkent K\u0131rtasiye A.\u015E.)",
+        "PurchaseOrder Mal / Hizmet Miktar Birim Fiyat Tutar (truth )"
+      ],
+      "Seconds": 6.1
+    },
+    {
+      "Id": "17-TR",
+      "Expected": "Valid",
+      "Verdict": "Valid",
+      "Wrong": [
+        "Supplier Ege G\u00FCvenlik Hizmetleri A.\u00C5.\u00F7. (truth Ege G\u00FCvenlik Hizmetleri A.\u015E.)"
+      ],
+      "Seconds": 5.7
+    },
+    {
+      "Id": "18-TR",
+      "Expected": "NeedsReview",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Supplier Anka Temizlik Ltd. \u00C7ti. (truth Anka Temizlik Ltd. \u015Eti.)",
+        "PurchaseOrder Mal / Hizmet Miktar Birim Fiyat Tutar (truth )"
+      ],
+      "Seconds": 5.3
+    },
+    {
+      "Id": "19-TR",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "Supplier Ba\u015Fkent K\u0131rtasiye A.\u00C5.\u00F7. (truth Ba\u015Fkent K\u0131rtasiye A.\u015E.)",
+        "PurchaseOrder Dosya klas\u00F6r\u00FC (truth )",
+        "Withholding 129.00 (truth 0.00)"
+      ],
+      "Seconds": 4.6
+    },
+    {
+      "Id": "20-TR",
+      "Expected": "Valid",
+      "Verdict": "NeedsReview",
+      "Wrong": [
+        "PurchaseOrder Mal / Hizmet Miktar Birim Fiyat Tutar (truth )",
+        "Total 27752 (truth 274752.00)"
+      ],
+      "Seconds": 6
+    }
+  ]
+}

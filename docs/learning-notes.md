@@ -631,3 +631,16 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - Preview library: check what it produces before trusting it.
 
 **Step 5 in one line:** RAG = chunk, embed, search, give the clauses to the model. C# picks the document, search picks the clause, the model reads it, C# checks the quote.
+
+## Step 6 — Evaluation
+
+### Part A — one eval tool, saved reports
+**What I built:** `evals/InvoiceDesk.Evals`. Runs the 20 golden invoices through one model, saves a JSON report to `evals/results/`, `--compare` shows fixed/broken cases and the most-wrong fields.
+
+**Numbers (llama3.2, two identical runs):** verdicts 10/20 vs 9/20, fields 255 vs 253/280. One case flipped (17-TR).
+
+**Learned**
+- Run the same model twice first: that's the noise. A difference smaller than the noise means nothing.
+- With 20 cases, 1 case = 5 points. To see small effects, you need more cases or more runs.
+- The per-field count shows where to work: PurchaseOrder fails most (the model copies a table header).
+- The flip went the safe way: a misread total → the rules caught it → NeedsReview.
