@@ -618,3 +618,16 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - A vector store = my 5B code: store vectors, filter, rank by cosine, take top k.
 - `IndexKind`/`IsIndexed` is needed to filter on a field.
 - Like `IChatClient` for databases: in-memory today, PostgreSQL later, same search code.
+
+### Part D2 — DataIngestion pipeline (read → chunk → embed → store)
+
+**What I built:** `labs/Step5.Ingestion`. `IngestionPipeline` = `MarkdownReader` + `HeaderChunker` + `VectorStoreWriter` (in-memory, bge-m3). Then the same 10 questions with a filter on `documentid`.
+
+**Numbers:** 28 chunks (same as by hand), hit@1 9/10, hit@3 10/10. Scores ±0.02.
+
+**Learned**
+- `HeaderChunker` = my clause chunking, and it adds the title to every chunk (contextual header for free).
+- Records are dictionaries (`key`, `content`, `embedding`, `context`, `documentid`), not my class. Keys are GUIDs, so I rebuild the clause ID from `documentid` + `## 4.`.
+- Preview library: check what it produces before trusting it.
+
+**Step 5 in one line:** RAG = chunk, embed, search, give the clauses to the model. C# picks the document, search picks the clause, the model reads it, C# checks the quote.
