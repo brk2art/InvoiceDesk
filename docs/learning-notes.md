@@ -38,7 +38,7 @@
 ### Step 5 – RAG: contract terms
 - [x] A: chunk, embed, rank by hand (nomic hit@1 5 → 7 → 8 /10; EN→TR 0/2)
 - [x] B: multilingual model + filter (bge-m3 9/10, hit@3 10/10; filter keeps other suppliers out)
-- [ ] C: contract terms vs invoices (model reads the clause, C# decides)
+- [x] C: contract terms vs invoices (model reads the clause, C# decides)
 - [ ] D: VectorData + DataIngestion
 
 ### Step 6 – Evaluation
@@ -607,3 +607,14 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - The 3 ✓ of the first run were luck: right verdict, wrong reason. Always print the why.
 - A grounding check proves the quote is real, not that it's the right clause.
 - Reading one clause is easy: the small model was enough.
+
+### Part D1 — VectorData (same search, library does it)
+
+**What I built:** `labs/Step5.VectorStore`. `ContractClause` with attributes (`VectorStoreKey`, `VectorStoreData(IsIndexed)`, `VectorStoreVector` on a string → store embeds it). `InMemoryVectorStore` with bge-m3, `UpsertAsync`, `SearchAsync(question, top: 3, Filter)`.
+
+**Numbers:** hit@1 9/10, hit@3 10/10, every score the same as by hand.
+
+**Learned**
+- A vector store = my 5B code: store vectors, filter, rank by cosine, take top k.
+- `IndexKind`/`IsIndexed` is needed to filter on a field.
+- Like `IChatClient` for databases: in-memory today, PostgreSQL later, same search code.
