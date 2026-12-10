@@ -702,3 +702,16 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - A session = the message list (user, tool calls, tool results, answers), resent on every call. Memory costs tokens, more every turn.
 - Without history the model guesses instead of asking. Tools that only return real data stop a guess from becoming a wrong answer.
 - Agent = IChatClient + instructions + tools + session. Nothing magic: I built each part by hand in steps 1–3.
+
+## Step 8 — MCP server
+
+### Parts A + B — server and client
+**What I built:** `src/InvoiceDesk.Mcp`: stdio MCP server, the same 4 tools (`McpServerTool.Create(AIFunction)` wraps the ReviewAssistant tools). `labs/Step8.McpClient`: starts the server as a child process, `ListToolsAsync`, gives the tools to qwen2.5:7b with `UseFunctionInvocation`. The client references no InvoiceDesk project.
+
+**Numbers:** 4 tools listed with descriptions; both questions answered correctly with one tool call each.
+
+**Learned**
+- The MCP server has no model: it offers tools and runs them. The client brings the AI.
+- Tools written once: used by the step 3 assistant, the step 7 agent and any MCP client.
+- stdout is the MCP channel: logs go to stderr, and the server runs with `--no-build` so build messages don't break the protocol.
+- Tool descriptions do the work: the client's prompt is generic.
