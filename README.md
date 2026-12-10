@@ -6,6 +6,7 @@ Everything runs locally with free models through [Ollama](https://ollama.com), a
 **The rule behind it: C# decides, the model helps, the person approves.**
 
 ![evals](https://github.com/brk2art/InvoiceDesk/actions/workflows/evals.yml/badge.svg)
+![How InvoiceDesk works](docs/invoicedesk-flow.png)
 
 ## What it does
 
