@@ -37,6 +37,10 @@ public sealed class ReviewAssistant
         ];
     }
 
+    // Step 7C: the agent reuses the same instructions and tools
+    public static string Instructions => SystemPrompt;
+    public IReadOnlyList<AITool> Tools => _tools;
+
     // The client must have UseFunctionInvocation in its pipeline: the caller decides how the loop runs
     public Task<ChatResponse> AskAsync(string question, CancellationToken cancellationToken = default) =>
         _client.GetResponseAsync(

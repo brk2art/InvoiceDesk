@@ -48,8 +48,8 @@
 
 ### Step 7 – Agents
 - [x] AIAgent with my tools (Agent Framework)
-- [ ] Workflow with a human approval step
-- [ ] State in PostgreSQL, survives a restart
+- [x] Workflow with a human approval step
+- [x] Checkpoints: a paused workflow survives a restart (JSON files)
 
 ### Step 8 – MCP
 - [ ] MCP server (dotnet new mcpserver), read-only tools
@@ -59,6 +59,7 @@
 - [ ] Blazor review page: approve / edit
 - [ ] Optional: AG-UI + Blazor AI components
 - [ ] Docker Compose: app + Ollama + PostgreSQL
+- [ ] Checkpoints and sessions in PostgreSQL (Docker Compose)
 
 ### Wrap-up
 - [ ] README with my numbers, short demo
@@ -691,3 +692,13 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - `blockOnPendingRequest: false` = stop at the question instead of waiting.
 - `TryGetDataAs` reads the request's data from the event: the executor doesn't need to print anything.
 - Checkpoint files are private data (they contain invoice content): keep them out of git.
+
+### Part C — an agent with tools and memory
+**What I built:** `labs/Step7.Agent`. `ChatClientAgent` with the step 3 instructions and 4 read-only tools (exposed from `ReviewAssistant`). The agent adds the tool loop itself. `AgentSession` keeps the conversation; `SerializeSessionAsync` saves it.
+
+**Numbers (qwen2.5:7b):** 3-turn conversation correct; question 2 answered from memory with no tool call. Same follow-up in a new session: the model invented "INV-56", the tool said not found.
+
+**Learned**
+- A session = the message list (user, tool calls, tool results, answers), resent on every call. Memory costs tokens, more every turn.
+- Without history the model guesses instead of asking. Tools that only return real data stop a guess from becoming a wrong answer.
+- Agent = IChatClient + instructions + tools + session. Nothing magic: I built each part by hand in steps 1–3.
