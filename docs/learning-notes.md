@@ -715,3 +715,15 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - Tools written once: used by the step 3 assistant, the step 7 agent and any MCP client.
 - stdout is the MCP channel: logs go to stderr, and the server runs with `--no-build` so build messages don't break the protocol.
 - Tool descriptions do the work: the client's prompt is generic.
+
+### Part C — Claude Desktop uses my tools
+**What I did:** added `invoicedesk` to `claude_desktop_config.json` (only the `mcpServers` block — the file also holds the app's own settings), fully quit Claude (it keeps running in the tray), restarted.
+
+**Result:** Claude answered "which invoices need review" (7 invoices, correct reasons) and the VKN question using my 4 tools.
+
+**Learned**
+- Claude marked its own guess as a guess (INV-2049, "maybe VAT included") — and the guess was wrong; the tool's fact was right.
+- The model adds reasoning on top of the tools (VKN differs by one digit → possible spoofing): useful, but it's the model, not C#.
+- Tool results (invoice data) go to the cloud model. Fine for made-up data; a company decision for real data.
+- Read-only tools can run without asking; tools that change things should always ask.
+- Gotchas: don't replace the config file; "Close" isn't "Quit" when the tray icon is on.
