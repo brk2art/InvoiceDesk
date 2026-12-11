@@ -73,8 +73,8 @@ docs/
 - [x] 4. Cascade, routing, scanned images, failover
 - [x] 5. RAG: chunking, embeddings, filters, grounded answers, VectorData, DataIngestion
 - [x] 6. Evaluation: saved reports, noise, AI judge, GitHub Actions gate
-- [ ] 7. Agent Framework: workflow with human approval ✓, checkpoints ✓, agent with tools and memory
-- [ ] 8. MCP server
+- [x] 7. Agent Framework: workflow with human approval ✓, checkpoints ✓, agent with tools and memory
+- [x] 8. MCP server
 - [ ] 9. Blazor UI and Docker Compose
 
 ## Run it

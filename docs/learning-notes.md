@@ -52,8 +52,9 @@
 - [x] Checkpoints: a paused workflow survives a restart (JSON files)
 
 ### Step 8 – MCP
-- [ ] MCP server (dotnet new mcpserver), read-only tools
-- [ ] Use it from Copilot or Claude
+- [x] MCP server (ModelContextProtocol package, stdio), the 4 read-only tools
+- [x] Own MCP client: console app + local model (qwen2.5:7b) uses the tools
+- [x] Use it from Claude Desktop
 
 ### Step 9 – UI and running it
 - [ ] Blazor review page: approve / edit
