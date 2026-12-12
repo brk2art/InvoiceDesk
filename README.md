@@ -75,7 +75,7 @@ docs/
 - [x] 6. Evaluation: saved reports, noise, AI judge, GitHub Actions gate
 - [x] 7. Agent Framework: workflow with human approval ✓, checkpoints ✓, agent with tools and memory
 - [x] 8. MCP server
-- [ ] 9. Blazor UI and Docker Compose
+- [x] 9. Blazor UI and Docker Compose
 
 ## Run it
 
@@ -97,6 +97,15 @@ dotnet test                                                          # rules, no
 dotnet run --project evals/InvoiceDesk.Evals -- --model llama3.2    # eval run, saves a report
 dotnet run --project labs/Step7.Workflow                             # workflow with human approval
 ```
+
+**Or the whole app with Docker** (Ollama runs on your PC):
+
+```powershell
+"POSTGRES_PASSWORD=choose-a-password" | Out-File .env -Encoding ascii
+dotnet run --project src/InvoiceDesk.Samples
+docker compose up --build
+```
+Open http://localhost:8080 for the invoice list, or http://localhost:8080/review for the review queue.
 
 ## Stack
 

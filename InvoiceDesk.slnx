@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/evals/">
+    <Project Path="evals/InvoiceDesk.Evals/InvoiceDesk.Evals.csproj" />
+  </Folder>
   <Folder Name="/labs/">
     <Project Path="labs/Step0.Tokens/Step0.Tokens.csproj" />
     <Project Path="labs/Step1.ChatClient/Step1.ChatClient.csproj" />
@@ -12,11 +15,22 @@
     <Project Path="labs/Step4.Failover/Step4.Failover.csproj" />
     <Project Path="labs/Step4.Router/Step4.Router.csproj" />
     <Project Path="labs/Step4.Scans/Step4.Scans.csproj" />
+    <Project Path="labs/Step5.ContractCheck/Step5.ContractCheck.csproj" />
+    <Project Path="labs/Step5.Ingestion/Step5.Ingestion.csproj" />
+    <Project Path="labs/Step5.Retrieval/Step5.Retrieval.csproj" />
+    <Project Path="labs/Step5.VectorStore/Step5.VectorStore.csproj" />
+    <Project Path="labs/Step6.Judge/Step6.Judge.csproj" />
+    <Project Path="labs/Step7.Agent/Step7.Agent.csproj" />
+    <Project Path="labs/Step7.Checkpoint/Step7.Checkpoint.csproj" />
+    <Project Path="labs/Step7.Workflow/Step7.Workflow.csproj" />
+    <Project Path="labs/Step8.McpClient/Step8.McpClient.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/InvoiceDesk.Ai/InvoiceDesk.Ai.csproj" />
     <Project Path="src/InvoiceDesk.Core/InvoiceDesk.Core.csproj" />
+    <Project Path="src/InvoiceDesk.Mcp/InvoiceDesk.Mcp.csproj" />
     <Project Path="src/InvoiceDesk.Samples/InvoiceDesk.Samples.csproj" />
+    <Project Path="src/InvoiceDesk.Web/InvoiceDesk.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/InvoiceDesk.Core.Tests/InvoiceDesk.Core.Tests.csproj" />
