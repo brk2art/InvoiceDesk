@@ -1,0 +1,38 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: invoicedesk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:                       # "ready", not just "started"
+      test: ["CMD-SHELL", "pg_isready -U postgres -d invoicedesk"]
+      interval: 5s
+      retries: 10
+
+  web:
+    build:
+      context: .
+      dockerfile: src/InvoiceDesk.Web/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:                       # replaces appsettings + user secrets inside the container
+      ConnectionStrings__InvoiceDesk: "Host=db;Port=5432;Database=invoicedesk;Username=postgres;Password=${POSTGRES_PASSWORD}"
+      Samples: /data/samples
+      Checkpoints: /data/checkpoints
+      Ollama: http://host.docker.internal:11434
+      Model: llama3.2
+    volumes:
+      - ./samples:/data/samples:ro     # the test invoices, read-only
+      - checkpoints:/data/checkpoints  # paused workflows survive container restarts
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy     # wait until PostgreSQL accepts connections
+
+volumes:
+  pgdata:
+    name: invoicedesk-pg               # the volume you already have: your audit trail carries over
+  checkpoints:

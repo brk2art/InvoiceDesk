@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.git/
+.vs/
+checkpoints/
+evals/results/
+samples/
+.env

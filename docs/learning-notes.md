@@ -57,10 +57,12 @@
 - [x] Use it from Claude Desktop
 
 ### Step 9 – UI and running it
-- [ ] Blazor review page: approve / edit
+- [x] Blazor: invoice list + review queue (Process / Approve / Send back)
+- [ ] Edit an invoice's fields before approving
 - [ ] Optional: AG-UI + Blazor AI components
-- [ ] Docker Compose: app + Ollama + PostgreSQL
-- [ ] Checkpoints and sessions in PostgreSQL (Docker Compose)
+- [x] Docker Compose: app + PostgreSQL (Ollama stays on the host for the GPU)
+- [x] PostgreSQL: invoice status, checkpoint session per invoice, audit trail
+- [ ] Optional: the checkpoints themselves in PostgreSQL (now JSON files in a volume)
 
 ### Wrap-up
 - [ ] README with my numbers, short demo
@@ -749,3 +751,14 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - Two kinds of data: current status (updated) and history (only appended, never changed).
 - `IDbContextFactory` in a singleton service: a short-lived DbContext per operation.
 - Docker installed ≠ Docker running: the engine must be started (Docker Desktop).
+
+### Part C — Docker Compose
+**What I built:** a two-stage `Dockerfile` (SDK builds, ASP.NET runtime runs), `.dockerignore`, `docker-compose.yml`: `db` (PostgreSQL 17, healthcheck, not exposed outside) + `web` (config from environment variables, samples mounted read-only, checkpoints in a volume, Ollama on the host via `host.docker.internal`). Password in a gitignored `.env`.
+
+**Result:** `docker compose up --build` → the app on localhost:8080; the audit trail from part B carried over (same volume); Process works from the container (02-NL: llama3.2 misread the VAT → the rules caught it → waits for a person).
+
+**Learned**
+- Inside the container there are no user secrets: configuration comes from environment variables (`ConnectionStrings__InvoiceDesk` = `ConnectionStrings:InvoiceDesk`).
+- `depends_on` + `service_healthy` = start the app only when the database is ready, not just started.
+- Named volumes keep data across `docker compose down` and rebuilds.
+- The database is only reachable by the app (no `ports`): less to secure.
