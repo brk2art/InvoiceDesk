@@ -1,9 +1,10 @@
-﻿using System.Collections.Concurrent;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using InvoiceDesk.Ai;
 using InvoiceDesk.Core;
 using InvoiceDesk.Samples;
 using Microsoft.Agents.AI.Workflows;
+using Microsoft.Agents.AI.Workflows.Checkpointing;
+using Microsoft.EntityFrameworkCore;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -13,22 +14,32 @@ public enum Stage { NotStarted, Reading, Waiting, ApprovedAutomatically, Rejecte
 
 public sealed record InvoiceStatus(Stage Stage, IReadOnlyList<string> Reasons, string? SessionId = null, string? Outcome = null);
 
-// Runs the step 7 workflow for the UI: Process = run until done or paused; Answer = resume with the person's decision
-public sealed class ReviewService(InvoiceExtractor extractor, DemoData demo, CheckpointManager checkpoints, string samplesFolder)
+// Runs the step 7 workflow for the UI. Status and audit trail live in PostgreSQL; checkpoints in JSON files.
+public sealed class ReviewService(
+    InvoiceExtractor extractor, DemoData demo, CheckpointManager checkpoints, string samplesFolder,
+    IDbContextFactory<ReviewDb> dbFactory)
 {
-    private readonly ConcurrentDictionary<string, InvoiceStatus> _status = new();   // in memory for now: part B moves it to PostgreSQL
-    private readonly SemaphoreSlim _oneAtATime = new(1, 1);                          // one GPU, one workflow at a time
+    private readonly SemaphoreSlim _oneAtATime = new(1, 1);   // one GPU, one workflow at a time
 
-    public InvoiceStatus StatusOf(string caseId) =>
-        _status.GetValueOrDefault(caseId, new InvoiceStatus(Stage.NotStarted, []));
+    public async Task<Dictionary<string, InvoiceStatus>> AllAsync()
+    {
+        await using ReviewDb db = await dbFactory.CreateDbContextAsync();
+        return await db.Reviews.ToDictionaryAsync(r => r.CaseId, r => new InvoiceStatus(r.Stage, r.Reasons, r.SessionId, r.Outcome));
+    }
+
+    public async Task<List<ReviewEvent>> HistoryAsync(int take)
+    {
+        await using ReviewDb db = await dbFactory.CreateDbContextAsync();
+        return await db.Events.OrderByDescending(e => e.Id).Take(take).ToListAsync();
+    }
 
     public async Task ProcessAsync(string caseId)
     {
         await _oneAtATime.WaitAsync();
+        string sessionId = $"{caseId}-{DateTime.UtcNow:yyyyMMddHHmmss}";   // a fresh session each time
         try
         {
-            string sessionId = $"{caseId}-{DateTime.UtcNow:yyyyMMddHHmmss}";   // a fresh session each time
-            _status[caseId] = new(Stage.Reading, [], sessionId);
+            await SaveAsync(caseId, Stage.Reading, [], sessionId, null, "system");
 
             string text = ReadPdf(Path.Combine(samplesFolder, $"{caseId}.pdf"));
             await using StreamingRun run = await InProcessExecution.RunStreamingAsync(BuildWorkflow(), text, checkpoints, sessionId: sessionId);
@@ -37,17 +48,17 @@ public sealed class ReviewService(InvoiceExtractor extractor, DemoData demo, Che
                 switch (evt)
                 {
                     case RequestInfoEvent request when request.Request.TryGetDataAs(out ReviewRequest? review):
-                        _status[caseId] = new(Stage.Waiting, review!.Reasons, sessionId);
+                        await SaveAsync(caseId, Stage.Waiting, review!.Reasons, sessionId, null, "rules");
                         break;
                     case WorkflowOutputEvent { Data: Outcome outcome }:
-                        _status[caseId] = new(outcome.Stage, outcome.Reasons, sessionId, outcome.Text);
+                        await SaveAsync(caseId, outcome.Stage, outcome.Reasons, sessionId, outcome.Text, "rules");
                         break;
                 }
             }
         }
         catch (Exception e)
         {
-            _status[caseId] = new(Stage.Failed, [e.Message]);
+            await SaveAsync(caseId, Stage.Failed, [e.Message], sessionId, null, "system");
         }
         finally
         {
@@ -58,13 +69,14 @@ public sealed class ReviewService(InvoiceExtractor extractor, DemoData demo, Che
     public async Task AnswerAsync(string caseId, bool approved)
     {
         await _oneAtATime.WaitAsync();
+        InvoiceStatus? before = null;
         try
         {
-            InvoiceStatus before = StatusOf(caseId);
-            CheckpointInfo? saved = before.SessionId is null ? null : await checkpoints.GetLatestCheckpointAsync(before.SessionId);
-            if (saved is null)
+            before = (await AllAsync()).GetValueOrDefault(caseId);
+            CheckpointInfo? saved = before?.SessionId is null ? null : await checkpoints.GetLatestCheckpointAsync(before.SessionId);
+            if (before is null || saved is null)
             {
-                _status[caseId] = before with { Stage = Stage.Failed, Outcome = "no saved checkpoint" };
+                await SaveAsync(caseId, Stage.Failed, before?.Reasons ?? [], before?.SessionId, "no saved checkpoint", "system");
                 return;
             }
 
@@ -77,19 +89,44 @@ public sealed class ReviewService(InvoiceExtractor extractor, DemoData demo, Che
                         await run.SendResponseAsync(request.Request.CreateResponse(approved));
                         break;
                     case WorkflowOutputEvent { Data: Outcome outcome }:
-                        _status[caseId] = before with { Stage = outcome.Stage, Outcome = outcome.Text };
+                        await SaveAsync(caseId, outcome.Stage, before.Reasons, before.SessionId, outcome.Text, "person");
                         return;
                 }
             }
         }
         catch (Exception e)
         {
-            _status[caseId] = StatusOf(caseId) with { Stage = Stage.Failed, Outcome = e.Message };
+            await SaveAsync(caseId, Stage.Failed, before?.Reasons ?? [], before?.SessionId, e.Message, "system");
         }
         finally
         {
             _oneAtATime.Release();
         }
+    }
+
+    // One write = the current status (updated) + one audit event (appended, never changed)
+    private async Task SaveAsync(string caseId, Stage stage, IReadOnlyList<string> reasons, string? sessionId, string? outcome, string actor)
+    {
+        await using ReviewDb db = await dbFactory.CreateDbContextAsync();
+        InvoiceReview? row = await db.Reviews.FindAsync(caseId);
+        if (row is null)
+            db.Reviews.Add(row = new InvoiceReview { CaseId = caseId });
+
+        row.Stage = stage;
+        row.Reasons = [.. reasons];
+        row.SessionId = sessionId;
+        row.Outcome = outcome;
+        row.UpdatedAt = DateTimeOffset.UtcNow;
+
+        db.Events.Add(new ReviewEvent
+        {
+            CaseId = caseId,
+            At = row.UpdatedAt,
+            Stage = stage,
+            Actor = actor,
+            Note = outcome ?? string.Join(" · ", reasons),
+        });
+        await db.SaveChangesAsync();
     }
 
     private Workflow BuildWorkflow()

@@ -17,7 +17,7 @@
     <tbody>
         @foreach (GoldenCase c in Demo.Cases)
         {
-            InvoiceStatus s = Reviews.StatusOf(c.Id);
+            InvoiceStatus s = c.Id == working ? new InvoiceStatus(Stage.Reading, []) : statuses.GetValueOrDefault(c.Id, NotStarted);
             <tr>
                 <td>@c.Id</td>
                 <td><span class="badge @Css(s.Stage)">@Label(s.Stage)</span></td>
@@ -44,27 +44,61 @@
     </tbody>
 </table>
 
+<h2>Audit trail</h2>
+<table class="invoices">
+    <thead>
+        <tr><th>When (UTC)</th><th>Invoice file</th><th>Who</th><th>Status</th><th>Note</th></tr>
+    </thead>
+    <tbody>
+        @foreach (ReviewEvent e in history)
+        {
+            <tr>
+                <td>@e.At.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td>@e.CaseId</td>
+                <td>@e.Actor</td>
+                <td>@Label(e.Stage)</td>
+                <td>@e.Note</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
 @code {
-    bool busy;
+    static readonly InvoiceStatus NotStarted = new(Stage.NotStarted, []);
+
+    Dictionary<string, InvoiceStatus> statuses = new();
+    List<ReviewEvent> history = new();
+    string? working;
+    bool busy => working is not null;
+
+    protected override Task OnInitializedAsync() => ReloadAsync();
+
+    async Task ReloadAsync()
+    {
+        statuses = await Reviews.AllAsync();
+        history = await Reviews.HistoryAsync(take: 15);
+    }
 
     async Task Process(string id)
     {
-        busy = true;
+        working = id;
         await Reviews.ProcessAsync(id);
-        busy = false;
+        working = null;
+        await ReloadAsync();
     }
 
     async Task Answer(string id, bool approved)
     {
-        busy = true;
+        working = id;
         await Reviews.AnswerAsync(id, approved);
-        busy = false;
+        working = null;
+        await ReloadAsync();
     }
 
     static string Label(Stage stage) => stage switch
     {
         Stage.NotStarted => "Not processed",
-        Stage.Reading => "AI is reading…",
+        Stage.Reading => "Working…",
         Stage.Waiting => "Waiting for you",
         Stage.ApprovedAutomatically => "Approved automatically",
         Stage.Rejected => "Rejected",

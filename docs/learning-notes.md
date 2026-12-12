@@ -738,3 +738,14 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - A web app runs from its project folder: paths come from config (`appsettings.json`), not the current folder.
 - The workflow outcome is a typed record (`Outcome`), not a sentence: the UI switches on it.
 - Restart test: statuses lived in memory → after a restart everything was "Not processed", including decisions. The checkpoints survived on disk, but nothing remembered which belonged to which invoice. State needs a database.
+
+### Part B — PostgreSQL for status and audit trail
+**What I built:** PostgreSQL 17 in Docker (localhost only, data in a volume). EF Core (Npgsql) `ReviewDb`: `Reviews` (current status + which checkpoint session belongs to each invoice) and `Events` (append-only audit trail: when, who — system/rules/person —, what). Connection string in user secrets.
+
+**Result:** restart test passed — 04-DE still waiting after a restart, approved afterwards; the audit trail shows every step.
+
+**Learned**
+- The checkpoint alone wasn't enough: the app also has to remember which session belongs to which invoice. That mapping is the real state.
+- Two kinds of data: current status (updated) and history (only appended, never changed).
+- `IDbContextFactory` in a singleton service: a short-lived DbContext per operation.
+- Docker installed ≠ Docker running: the engine must be started (Docker Desktop).
