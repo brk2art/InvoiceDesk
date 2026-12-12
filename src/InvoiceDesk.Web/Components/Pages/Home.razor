@@ -1,0 +1,42 @@
+﻿@page "/"
+@using InvoiceDesk.Core
+@using InvoiceDesk.Samples
+@inject DemoData Demo
+
+<PageTitle>InvoiceDesk</PageTitle>
+
+<h1>Invoices</h1>
+<p><a href="/review">Review queue →</a></p>
+<p class="summary">
+    @Demo.Processed.Count(m => m.Result is Valid) valid ·
+    @Demo.Processed.Count(m => m.Result is not Valid) need a person
+</p>
+
+<table class="invoices">
+    <thead>
+        <tr><th>Invoice</th><th>Supplier</th><th class="num">Total</th><th>Verdict</th><th>Why</th></tr>
+    </thead>
+    <tbody>
+        @foreach (MatchResult m in Demo.Processed.OrderBy(m => m.Result is Valid).ThenBy(m => m.Invoice.Number))
+        {
+            <tr>
+                <td>@m.Invoice.Number</td>
+                <td>@m.Invoice.SupplierName</td>
+                <td class="num">@m.Invoice.Total.ToString("N2") @m.Invoice.Currency</td>
+                <td><span class="badge @Css(m.Result)">@Label(m.Result)</span></td>
+                <td>@string.Join(" · ", Reasons(m.Result))</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    static string Label(CheckResult r) => r switch { Valid => "Valid", NeedsReview => "Needs review", Rejected => "Rejected" };
+    static string Css(CheckResult r) => r switch { Valid => "ok", NeedsReview => "review", Rejected => "rejected" };
+    static IReadOnlyList<string> Reasons(CheckResult r) => r switch
+    {
+        Valid => [],
+        NeedsReview review => review.Reasons,
+        Rejected rejected => [rejected.Reason],
+    };
+}

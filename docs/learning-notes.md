@@ -728,3 +728,13 @@ bge-m3 1024 dims (~1.2 GB), qwen3-embedding:0.6b 1024 dims (639 MB), nomic 768 d
 - Tool results (invoice data) go to the cloud model. Fine for made-up data; a company decision for real data.
 - Read-only tools can run without asking; tools that change things should always ask.
 - Gotchas: don't replace the config file; "Close" isn't "Quit" when the tray icon is on.
+
+## Step 9 — the app
+
+### Part A — Blazor UI
+**What I built:** `src/InvoiceDesk.Web` (Blazor, interactive server). `/` lists the 20 invoices with verdicts (no AI, same rules). `/review` runs the step 7 workflow per invoice: Process → approved automatically / rejected / waiting; Approve / Send back resumes it. `DemoData` in Samples replaces five copies of the loading code.
+
+**Learned**
+- A web app runs from its project folder: paths come from config (`appsettings.json`), not the current folder.
+- The workflow outcome is a typed record (`Outcome`), not a sentence: the UI switches on it.
+- Restart test: statuses lived in memory → after a restart everything was "Not processed", including decisions. The checkpoints survived on disk, but nothing remembered which belonged to which invoice. State needs a database.

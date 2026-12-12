@@ -1,0 +1,85 @@
+﻿@page "/review"
+@rendermode InteractiveServer
+@using InvoiceDesk.Samples
+@using InvoiceDesk.Web.Review
+@inject DemoData Demo
+@inject ReviewService Reviews
+
+<PageTitle>Review · InvoiceDesk</PageTitle>
+
+<h1>Review queue</h1>
+<p class="summary">Process an invoice: the AI reads the PDF, the rules check it, and only doubtful ones wait for you.</p>
+
+<table class="invoices">
+    <thead>
+        <tr><th>Invoice file</th><th>Status</th><th>Why</th><th></th></tr>
+    </thead>
+    <tbody>
+        @foreach (GoldenCase c in Demo.Cases)
+        {
+            InvoiceStatus s = Reviews.StatusOf(c.Id);
+            <tr>
+                <td>@c.Id</td>
+                <td><span class="badge @Css(s.Stage)">@Label(s.Stage)</span></td>
+                <td>
+                    @string.Join(" · ", s.Reasons)
+                    @if (s.Outcome is not null)
+                    {
+                        <div class="outcome">@s.Outcome</div>
+                    }
+                </td>
+                <td class="actions">
+                    @if (s.Stage is Stage.NotStarted or Stage.Failed)
+                    {
+                        <button disabled="@busy" @onclick="() => Process(c.Id)">Process</button>
+                    }
+                    else if (s.Stage is Stage.Waiting)
+                    {
+                        <button class="approve" disabled="@busy" @onclick="() => Answer(c.Id, true)">Approve</button>
+                        <button class="send-back" disabled="@busy" @onclick="() => Answer(c.Id, false)">Send back</button>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    bool busy;
+
+    async Task Process(string id)
+    {
+        busy = true;
+        await Reviews.ProcessAsync(id);
+        busy = false;
+    }
+
+    async Task Answer(string id, bool approved)
+    {
+        busy = true;
+        await Reviews.AnswerAsync(id, approved);
+        busy = false;
+    }
+
+    static string Label(Stage stage) => stage switch
+    {
+        Stage.NotStarted => "Not processed",
+        Stage.Reading => "AI is reading…",
+        Stage.Waiting => "Waiting for you",
+        Stage.ApprovedAutomatically => "Approved automatically",
+        Stage.Rejected => "Rejected",
+        Stage.ApprovedByPerson => "Approved by a person",
+        Stage.SentBack => "Sent back",
+        Stage.Failed => "Failed",
+        _ => stage.ToString(),
+    };
+
+    static string Css(Stage stage) => stage switch
+    {
+        Stage.ApprovedAutomatically or Stage.ApprovedByPerson => "ok",
+        Stage.Waiting => "review",
+        Stage.Rejected or Stage.SentBack or Stage.Failed => "rejected",
+        Stage.Reading => "reading",
+        _ => "",
+    };
+}
